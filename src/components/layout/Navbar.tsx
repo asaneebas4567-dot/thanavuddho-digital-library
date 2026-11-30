@@ -128,7 +128,7 @@ export default function Navbar() {
           <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 group">
             <div className="w-7.5 h-7.5 min-[360px]:w-8 min-[360px]:h-8 sm:w-10 sm:h-10 bg-white rounded-xl flex items-center justify-center p-0.5 shadow-sm group-hover:scale-105 transition-transform border border-white/80 shrink-0 overflow-hidden">
               <Image 
-                src="/images/thanavuddho-logo.svg" 
+                src="/images/logo.png" 
                 alt="Thanavuddho Digital Library Logo" 
                 width={40} 
                 height={40} 

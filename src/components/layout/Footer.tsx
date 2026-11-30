@@ -58,7 +58,7 @@ export default function Footer() {
               <Link href="/" className="inline-flex items-center gap-2 group">
                 <div className="w-8 h-8 rounded-xl flex items-center justify-center p-0.5 shadow-sm group-hover:scale-105 transition-transform border border-slate-200 overflow-hidden bg-white">
                   <Image 
-                    src="/images/thanavuddho-logo.svg" 
+                    src="/images/logo.png" 
                     alt="Thanavuddho Digital Library Logo" 
                     width={32} 
                     height={32} 
