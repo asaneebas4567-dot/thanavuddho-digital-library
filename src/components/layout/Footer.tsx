@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   ArrowUp, 
   Mail, 
@@ -55,8 +56,14 @@ export default function Footer() {
             {/* Col 1: เกี่ยวกับห้องสมุด */}
             <div className="col-span-1 min-[360px]:col-span-2 md:col-span-1 space-y-3">
               <Link href="/" className="inline-flex items-center gap-2 group">
-                <div className="w-8 h-8 bg-[#079FE8] text-white rounded-xl flex items-center justify-center font-black text-base shadow-sm group-hover:scale-105 transition-transform border border-white/80">
-                  ถ
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center p-0.5 shadow-sm group-hover:scale-105 transition-transform border border-slate-200 overflow-hidden bg-white">
+                  <Image 
+                    src="/images/thanavuddho-logo.svg" 
+                    alt="Thanavuddho Digital Library Logo" 
+                    width={32} 
+                    height={32} 
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <span className="font-extrabold text-lg sm:text-xl text-[#073B65] tracking-tight">
                   Thanavuddho <span className="text-[#079FE8] font-black">Library</span>
