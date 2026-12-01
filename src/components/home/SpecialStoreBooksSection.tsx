@@ -260,8 +260,8 @@ export default function SpecialStoreBooksSection({ customBooks = [] }: SpecialSt
         {/* Books Poster Track (Identical dimensions to standard shelf cards) */}
         <div 
           ref={scrollContainerRef}
-          className="flex gap-3 sm:gap-4 md:gap-5 overflow-x-auto pb-2 pt-1 px-1 scrollbar-hide scroll-smooth no-scrollbar touch-pan-x"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          className="flex gap-3 sm:gap-4 md:gap-5 overflow-x-auto pb-2 pt-1 px-1 scrollbar-hide scroll-smooth no-scrollbar touch-auto"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
         >
           {allCommercialBooks.map((book) => {
             const rawCover = book.cover_image || book.cover || '/images/books/book-placeholder.jpg';

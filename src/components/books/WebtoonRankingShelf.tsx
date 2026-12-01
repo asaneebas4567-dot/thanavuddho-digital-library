@@ -120,25 +120,34 @@ export default function WebtoonRankingShelf({ books, onSelectBook }: WebtoonRank
   ];
 
   return (
-    <section className="w-full bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/80 shadow-xs hover:shadow-sm transition-all duration-300">
+    <section className="w-full bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 lg:p-7 border border-slate-200/80 shadow-xs hover:shadow-sm transition-all duration-300">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 mb-3.5 sm:mb-6 pb-3 sm:pb-4 border-b border-slate-100">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200/70 text-[#073B65] text-xs font-bold mb-1.5">
-            <TrendingUp size={13} className="text-[#079FE8]" />
-            <span>สถิติการอ่านจริงประจำสัปดาห์</span>
+          <div className="flex items-center justify-between gap-2 mb-1 sm:mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-sky-50 border border-sky-200/70 text-[#073B65] text-[11px] sm:text-xs font-bold">
+              <TrendingUp size={12} className="text-[#079FE8]" />
+              <span>สถิติการอ่านจริงประจำสัปดาห์</span>
+            </div>
+            <Link
+              href="/books"
+              className="sm:hidden inline-flex items-center gap-1 text-xs font-bold text-[#079FE8] hover:text-[#0588c7] transition-colors shrink-0"
+            >
+              <span>ดูทั้งหมด</span>
+              <span>&rarr;</span>
+            </Link>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black font-heading text-[#073B65] tracking-tight">
+          <h2 className="text-lg sm:text-2xl font-black font-heading text-[#073B65] tracking-tight leading-snug">
             จัดอันดับหนังสือยอดนิยม (Weekly TOP 5)
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 font-normal mt-0.5 font-reading">
+          <p className="hidden sm:block text-xs sm:text-sm text-slate-500 font-normal mt-0.5 font-reading">
             จัดลำดับตามจำนวนการอ่านจริงในระบบ เรียงจากมากไปหาน้อย ครบ 5 อันดับ
           </p>
         </div>
 
         {/* Tab Filters (Sky Blue for Active State) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 sm:py-1">
           {[
             { id: 'all', label: 'ยอดนิยมทั้งหมด' },
             { id: 'mind', label: 'จิตวิทยา & สมาธิ' },
@@ -148,7 +157,7 @@ export default function WebtoonRankingShelf({ books, onSelectBook }: WebtoonRank
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+              className={`px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
                 activeTab === tab.id
                   ? 'bg-[#079FE8] text-white shadow-xs ring-2 ring-[#079FE8]/25'
                   : 'bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-[#079FE8]'
@@ -161,7 +170,7 @@ export default function WebtoonRankingShelf({ books, onSelectBook }: WebtoonRank
 
         <Link
           href="/books"
-          className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#079FE8] hover:text-[#0588c7] transition-colors self-start sm:self-auto shrink-0"
+          className="hidden sm:inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#079FE8] hover:text-[#0588c7] transition-colors self-start sm:self-auto shrink-0"
         >
           <span>ดูทั้งหมด</span>
           <span>&rarr;</span>

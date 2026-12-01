@@ -194,9 +194,11 @@ label,
   font-family: var(--font-sarabun), 'Sarabun', -apple-system, BlinkMacSystemFont, Tahoma, sans-serif !important;
 }
 
-p, article, .reading-body, .dhamma-content {
-  line-height: 1.8;
-  color: #1E293B;
+@layer base {
+  p, article, .reading-body, .dhamma-content {
+    line-height: 1.8;
+    color: #1E293B;
+  }
 }
 
 /* Headings & Book Titles: Bold Round Display font (Kanit / Prompt like MEB) */

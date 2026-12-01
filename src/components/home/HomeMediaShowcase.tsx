@@ -73,10 +73,10 @@ export default function HomeMediaShowcase() {
   return (
     <div className="space-y-8 pt-2">
       {/* Video Showcase Section with 16:9 & 9:16 Orientation Filter */}
-      <section className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200/90 shadow-xs">
+      <section className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-slate-200/90 shadow-xs">
         
         {/* Header & Filter Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3.5 sm:mb-5">
           
           <div className="flex items-center gap-2.5 sm:gap-3">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-50 text-[#079FE8] flex items-center justify-center font-bold border border-sky-100">
@@ -134,64 +134,76 @@ export default function HomeMediaShowcase() {
         </div>
 
         {/* Video Posters Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
           {filteredVideos.map((vid) => {
             const isVertical = vid.orientation === 'vertical';
+            const CardBody = (
+              <div>
+                {/* Poster Thumbnail */}
+                <div className={`relative w-full rounded-xl overflow-hidden bg-slate-950 shadow-sm border border-slate-200/70 mb-2 sm:mb-3 ${
+                  isVertical ? 'aspect-[9/13]' : 'aspect-video'
+                }`}>
+                  <Image
+                    src={vid.thumbnail}
+                    alt={vid.title}
+                    fill
+                    className="object-cover group-hover:scale-103 transition-transform duration-300"
+                    unoptimized
+                  />
+
+                  {/* Gradient Overlay for Title on Vertical */}
+                  {isVertical && (
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+                  )}
+
+                  {/* Center Play Button (Only if available) */}
+                  {vid.is_available && (
+                    <div className="absolute inset-0 flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity">
+                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <Play size={16} fill="currentColor" className="ml-0.5" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Duration Badge */}
+                  <span className="absolute bottom-2 right-2 bg-slate-950/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                    {vid.duration}
+                  </span>
+                </div>
+
+                {/* Metadata */}
+                <div className="px-0.5">
+                  <div className="flex items-center justify-between gap-1 text-[10px] text-rose-700 font-bold mb-0.5 sm:mb-1">
+                    <span>{isVertical ? '📱 คลิปสั้น 9:16' : '🎬 ธรรมเทศนา 16:9'}</span>
+                    <span className="sm:hidden text-[10px] text-slate-400 font-normal">
+                      {vid.channel_handle || '@ThanavuddhoStory'}
+                    </span>
+                  </div>
+                  <h3 className="font-bold text-xs sm:text-sm text-slate-900 line-clamp-2 leading-snug group-hover:text-rose-700 transition-colors">
+                    {vid.title}
+                  </h3>
+                  <p className="hidden sm:line-clamp-1 text-[11px] text-slate-500 mt-1">
+                    {vid.description}
+                  </p>
+                </div>
+              </div>
+            );
 
             return (
               <div 
                 key={vid.id}
-                className="group bg-white rounded-2xl p-3.5 border border-rose-100 hover:border-rose-300 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
+                className="group bg-white rounded-2xl p-2.5 sm:p-3.5 border border-rose-100 hover:border-rose-300 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between sm:hover:-translate-y-1"
               >
-                <div>
-                  {/* Poster Thumbnail */}
-                  <div className={`relative w-full rounded-xl overflow-hidden bg-slate-950 shadow-sm border border-slate-200/70 mb-3 ${
-                    isVertical ? 'aspect-[9/13]' : 'aspect-video'
-                  }`}>
-                    <Image
-                      src={vid.thumbnail}
-                      alt={vid.title}
-                      fill
-                      className="object-cover group-hover:scale-103 transition-transform duration-300"
-                      unoptimized
-                    />
+                {vid.is_available ? (
+                  <Link href="/videos" className="block">
+                    {CardBody}
+                  </Link>
+                ) : (
+                  CardBody
+                )}
 
-                    {/* Gradient Overlay for Title on Vertical */}
-                    {isVertical && (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-                    )}
-
-                    {/* Center Play Button (Only if available) */}
-                    {vid.is_available && (
-                      <div className="absolute inset-0 flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity">
-                        <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                          <Play size={16} fill="currentColor" className="ml-0.5" />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Duration Badge */}
-                    <span className="absolute bottom-2 right-2 bg-slate-950/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                      {vid.duration}
-                    </span>
-                  </div>
-
-                  {/* Metadata */}
-                  <div className="px-0.5">
-                    <div className="flex items-center gap-1 text-[10px] text-rose-700 font-bold mb-1">
-                      <span>{isVertical ? '📱 คลิปสั้น 9:16' : '🎬 ธรรมเทศนา 16:9'}</span>
-                    </div>
-                    <h3 className="font-bold text-xs sm:text-sm text-slate-900 line-clamp-2 leading-snug group-hover:text-rose-700 transition-colors">
-                      {vid.title}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 line-clamp-1 mt-1">
-                      {vid.description}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Bottom Action */}
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                {/* Bottom Action (Desktop/Tablet Only — hidden on Mobile for compact YouTube-style feed) */}
+                <div className="hidden sm:flex mt-3 pt-2.5 border-t border-slate-100 items-center justify-between">
                   <span className="text-[10px] text-slate-400">
                     {vid.channel_handle || '@ThanavuddhoStory'}
                   </span>

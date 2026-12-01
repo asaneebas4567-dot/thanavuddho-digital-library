@@ -204,17 +204,17 @@ export default function Footer() {
       {/* ========================================================= */}
       {/* 2. LOWER SECTION: Bangkok e-Library style Brand Bar (Pure Crisp White on Green) */}
       {/* ========================================================= */}
-      <div className="bg-[#0B6647] text-white py-8 sm:py-10">
+      <div className="bg-[#0B6647] !text-white py-8 sm:py-10 [&_p]:!text-white [&_h4]:!text-white [&_span]:!text-white [&_a]:!text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 pb-6 sm:pb-8">
             
             {/* Left: Address / ข้อมูลการติดต่อ */}
             <div className="space-y-2.5">
-              <h4 className="font-heading font-black text-lg sm:text-xl text-white tracking-wide">
+              <h4 className="font-heading font-black text-lg sm:text-xl !text-white tracking-wide">
                 Address / ข้อมูลการติดต่อ
               </h4>
-              <p className="text-sm sm:text-base text-white leading-relaxed max-w-sm font-reading font-medium">
+              <p className="text-sm sm:text-base !text-white leading-relaxed max-w-sm font-reading font-medium">
                 หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ (สมชาย ฐานวุฑฺโฒ)<br />
                 เพื่อการศึกษา วิจัย และเผยแผ่พระพุทธศาสนาสู่สากล
               </p>

@@ -147,12 +147,12 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
         </Link>
 
         {/* Main Book Detail Card: MEB Layout */}
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden mb-10">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden mb-8 md:mb-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-0">
             
-            {/* Left: Cover Showcase with 3D Spine (Balanced on Mobile, Prominent on Desktop) */}
-            <div className="md:col-span-5 bg-gradient-to-b from-slate-50 to-slate-100/50 p-6 sm:p-8 md:p-10 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-100">
-              <div className="book-cover-3d relative w-44 sm:w-52 md:w-full md:max-w-[280px] lg:max-w-[310px] aspect-[1/1.42] rounded-2xl overflow-hidden bg-slate-900 ring-1 ring-black/10 shadow-2xl">
+            {/* Left: Cover Showcase with 3D Spine (Compact on Mobile, Prominent on Desktop) */}
+            <div className="md:col-span-5 bg-gradient-to-b from-slate-50 to-slate-100/50 p-4 sm:p-8 md:p-10 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-100">
+              <div className="book-cover-3d relative w-36 sm:w-52 md:w-full md:max-w-[280px] lg:max-w-[310px] aspect-[1/1.42] rounded-2xl overflow-hidden bg-slate-900 ring-1 ring-black/10 shadow-2xl">
                 {book.cover && book.cover !== '/images/books/book-placeholder.jpg' ? (
                   <Image 
                     src={book.cover} 
@@ -190,8 +190,8 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                 </div>
               </div>
 
-              {/* Cover Sub-stats */}
-              <div className="mt-4 flex items-center gap-4 text-xs text-slate-500 font-medium">
+              {/* Cover Sub-stats (Desktop & Tablet) */}
+              <div className="mt-3 sm:mt-4 flex items-center gap-3 sm:gap-4 text-[11px] sm:text-xs text-slate-500 font-medium">
                 <span className="flex items-center gap-1 text-[#079FE8] font-bold">
                   <ShieldCheck size={14} /> ฉบับสมบูรณ์ ({totalPages} หน้า)
                 </span>
@@ -200,58 +200,98 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
               </div>
             </div>
             
-            {/* Right: Details (Standard Sky Blue Theme) */}
-            <div className="md:col-span-7 p-6 sm:p-8 md:p-10 flex flex-col justify-between">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight mb-2">
-                  {book.title}
-                </h1>
+            {/* Right: Details (Mobile prioritizes Borrow Button first; Desktop keeps full layout) */}
+            <div className="md:col-span-7 p-4 sm:p-7 md:p-10 flex flex-col justify-between">
+              <div className="flex flex-col">
+                {/* 1. Title & Byline (Always First) */}
+                <div className="order-1">
+                  <h1 className="text-xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight mb-1.5 sm:mb-2">
+                    {book.title}
+                  </h1>
 
-                {/* Byline / Links in Standard Sky Blue */}
-                <div className="space-y-1 text-xs sm:text-sm text-slate-600 font-medium mb-4">
-                  <p>
-                    <span>โดย </span>
-                    <span className="text-[#079FE8] hover:underline font-bold">
-                      {book.author_id === 'a1' || book.author_id === 'author_001' ? 'พระครูปลัดสุวัฒนโพธิคุณ (สมชาย ฐานวุฑฺโฒ)' : (author?.name || 'พระครูปลัดสุวัฒนโพธิคุณ')}
+                  {/* Compact Mobile Pills: ลิขสิทธิ์ • จำนวนหน้า • สิทธิ์ยืมฟรี (Mobile Only) */}
+                  <div className="flex md:hidden flex-wrap items-center gap-1.5 mb-2.5">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                      หนังสือลิขสิทธิ์
                     </span>
-                  </p>
-                  <p>
-                    <span>สำนักพิมพ์ </span>
-                    <span className="text-[#079FE8] hover:underline font-semibold">
-                      {book.publisher || 'มูลนิธิธรรมะคุ้มครองโลก'}
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold">
+                      {totalPages} หน้า
                     </span>
-                  </p>
-                  <p>
-                    <span>หมวดหมู่ </span>
-                    <span className="text-[#079FE8] hover:underline font-semibold">
-                      {category?.name || 'หมวดธรรมปฏิบัติ / พัฒนาตนเอง'}
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[#073B65] text-[11px] font-bold">
+                      ยืมอ่านฟรี 14 วัน
                     </span>
+                  </div>
+
+                  {/* Byline / Links in Standard Sky Blue */}
+                  <div className="space-y-0.5 sm:space-y-1 text-xs sm:text-sm text-slate-600 font-medium mb-3 sm:mb-4">
+                    <p>
+                      <span>โดย </span>
+                      <span className="text-[#079FE8] hover:underline font-bold">
+                        {book.author_id === 'a1' || book.author_id === 'author_001' ? 'พระครูปลัดสุวัฒนโพธิคุณ (สมชาย ฐานวุฑฺโฒ)' : (author?.name || 'พระครูปลัดสุวัฒนโพธิคุณ')}
+                      </span>
+                    </p>
+                    <p className="hidden sm:block">
+                      <span>สำนักพิมพ์ </span>
+                      <span className="text-[#079FE8] hover:underline font-semibold">
+                        {book.publisher || 'มูลนิธิธรรมะคุ้มครองโลก'}
+                      </span>
+                    </p>
+                    <p>
+                      <span>หมวดหมู่ </span>
+                      <span className="text-[#079FE8] hover:underline font-semibold">
+                        {category?.name || 'หมวดธรรมปฏิบัติ / พัฒนาตนเอง'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. Primary Borrow / Read Action (TOP on Mobile right under Title, BOTTOM on Desktop) */}
+                <div className="order-2 md:order-5 mb-4 md:mb-0">
+                  <BookLoanAction
+                    bookId={book.id}
+                    bookTitle={book.title}
+                    bookCover={book.cover}
+                    totalPages={totalPages}
+                    audioId={book.audio_id}
+                    buyUrl={book.buy_url}
+                    storeName={book.store_name}
+                    price={book.price}
+                    isExternalStore={book.is_external_store}
+                  />
+                </div>
+
+                {/* 3. Book Description (After Borrow button on Mobile, Before Borrow button on Desktop) */}
+                <div className="order-3 md:order-4 mb-4 md:mb-6 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-1.5">เรื่องย่อ / คำอธิบายหนังสือ</h3>
+                  <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
+                    {book.description || 'รวบรวมหลักธรรมคำสอนและแนวทางการดำเนินชีวิตอย่างมีความสุขและสงบใจ ผสานมุมมองพุทธศาสตร์เข้ากับชีวิตประจำวัน เพื่อประโยชน์ในการศึกษาและพัฒนาจิตใจ'}
                   </p>
                 </div>
 
-                {/* Red Copyright Banner */}
-                <div className="bg-gradient-to-r from-red-50 via-rose-50 to-red-50 border-2 border-red-200/90 rounded-2xl p-4 my-4 shadow-2xs">
+                {/* 4. Full Red Copyright Banner (Bottom on Mobile, Above Specs on Desktop) */}
+                <div className="order-4 md:order-2 bg-gradient-to-r from-red-50 via-rose-50 to-red-50 border border-red-200/90 md:border-2 rounded-2xl p-3 sm:p-4 my-2 md:my-4 shadow-2xs">
                   <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    <span className="font-extrabold text-red-600 text-sm sm:text-base tracking-wide flex items-center gap-1.5">
+                    <span className="font-extrabold text-red-600 text-xs sm:text-base tracking-wide flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
                       หนังสือลิขสิทธิ์
                     </span>
-                    <span className="text-[10.5px] font-bold bg-red-600 text-white px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] sm:text-[10.5px] font-bold bg-red-600 text-white px-2.5 py-0.5 rounded-full">
                       สงวนลิขสิทธิ์ตามกฎหมาย
                     </span>
                     {book.isbn && (
-                      <span className="text-xs font-mono text-red-700 bg-white/90 border border-red-200 px-2 py-0.5 rounded-md font-semibold">
+                      <span className="text-[11px] sm:text-xs font-mono text-red-700 bg-white/90 border border-red-200 px-2 py-0.5 rounded-md font-semibold">
                         ISBN: {book.isbn}
                       </span>
                     )}
                   </div>
-                  <p className="text-red-700 text-xs sm:text-sm leading-relaxed font-medium">
+                  <p className="text-red-700 text-[11px] sm:text-sm leading-relaxed font-medium">
                     หนังสือฉบับนี้เป็นลิขสิทธิ์ของ {book.publisher || 'มูลนิธิธรรมะคุ้มครองโลก'} ได้รับอนุญาตให้อ่านและศึกษาธรรมะออนไลน์ภายใน Thanavuddho Digital Library ห้ามคัดลอก ทำซ้ำ ดัดแปลง หรือนำไปใช้ในเชิงพาณิชย์
                   </p>
                 </div>
 
-                {/* 2-Column Key-Value Specifications: Clean */}
-                <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/70 space-y-2 text-xs sm:text-sm my-4">
+                {/* 5. 2-Column Key-Value Specifications (Desktop Only; Mobile uses compact top pills) */}
+                <div className="hidden md:block order-5 md:order-3 bg-slate-50/80 rounded-2xl p-4 border border-slate-200/70 space-y-2 text-xs sm:text-sm my-4">
                   <div className="grid grid-cols-12 gap-2 py-1 border-b border-slate-200/50">
                     <span className="col-span-5 sm:col-span-4 text-slate-500 font-medium">ความยาว</span>
                     <span className="col-span-7 sm:col-span-8 text-slate-900 font-semibold">
@@ -265,27 +305,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                     </span>
                   </div>
                 </div>
-
-                <div className="mb-6">
-                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-2">เรื่องย่อ / คำอธิบายหนังสือ</h3>
-                  <p className="text-slate-700 text-sm leading-relaxed">
-                    {book.description || 'รวบรวมหลักธรรมคำสอนและแนวทางการดำเนินชีวิตอย่างมีความสุขและสงบใจ ผสานมุมมองพุทธศาสตร์เข้ากับชีวิตประจำวัน เพื่อประโยชน์ในการศึกษาและพัฒนาจิตใจ'}
-                  </p>
-                </div>
               </div>
-
-              {/* Actions: Strict Digital Copyright & 3-Book Loan Control */}
-              <BookLoanAction
-                bookId={book.id}
-                bookTitle={book.title}
-                bookCover={book.cover}
-                totalPages={totalPages}
-                audioId={book.audio_id}
-                buyUrl={book.buy_url}
-                storeName={book.store_name}
-                price={book.price}
-                isExternalStore={book.is_external_store}
-              />
             </div>
 
           </div>
