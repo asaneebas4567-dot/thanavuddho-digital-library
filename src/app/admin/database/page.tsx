@@ -36,7 +36,10 @@ import {
   Plus,
   ChevronDown,
   ChevronUp,
-  LogOut
+  LogOut,
+  Download,
+  FileJson,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import persistentBooks from '@/data/persistentBooks.json';
@@ -72,6 +75,74 @@ export default function AdminDatabasePage() {
   const [copied, setCopied] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'tables' | 'diagram' | 'defense_guide'>('tables');
   const [showDataDictionary, setShowDataDictionary] = useState<boolean>(true);
+  const [isBackingUp, setIsBackingUp] = useState<boolean>(false);
+  const [backupSuccess, setBackupSuccess] = useState<boolean>(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+
+  // Load last backup timestamp
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedBackupTime = localStorage.getItem('thanavuddho_last_db_backup_at');
+      if (savedBackupTime) setLastBackupAt(savedBackupTime);
+    }
+  }, []);
+
+  const handleDownloadFullBackup = async () => {
+    if (isBackingUp) return;
+    setIsBackingUp(true);
+    setBackupSuccess(false);
+    try {
+      const res = await fetch('/api/admin/database/backup', { cache: 'no-store' });
+      if (!res.ok) throw new Error('ไม่สามารถสร้างไฟล์ Backup ได้');
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const filenameMatch = disposition.match(/filename="([^"]+)"/);
+      const filename = filenameMatch ? filenameMatch[1] : `thanavuddho-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+
+      const nowThai = new Date().toLocaleString('th-TH', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      setLastBackupAt(nowThai);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('thanavuddho_last_db_backup_at', nowThai);
+      }
+      setBackupSuccess(true);
+      setTimeout(() => setBackupSuccess(false), 4000);
+    } catch (err) {
+      console.error('Backup download failed:', err);
+      alert('เกิดข้อผิดพลาดระหว่างสร้างไฟล์ Backup JSON กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsBackingUp(false);
+    }
+  };
+
+  const handleDownloadCurrentTableJson = (tableName: string, rows: any[]) => {
+    const payload = {
+      table: tableName,
+      exportedAt: new Date().toISOString(),
+      totalRows: rows.length,
+      records: rows,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `thanavuddho-table-${tableName}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
 
   // Sync unlock session
   useEffect(() => {
@@ -796,6 +867,67 @@ export default function AdminDatabasePage() {
             </div>
           </div>
 
+          {/* Prominent Full Database Backup Banner */}
+          <div className="mt-6 rounded-2xl bg-gradient-to-r from-[#073B65] via-[#085a8f] to-emerald-700 p-4 sm:p-5 text-white shadow-md border border-sky-400/20 relative overflow-hidden">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+                  <FileJson size={24} className="text-amber-300" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-black tracking-tight text-white">
+                      ศูนย์สำรองข้อมูลฐานข้อมูล (Database Backup & Snapshot Center)
+                    </h2>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-[10px] font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                      3-Tier Sync Active
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-sky-100/90 mt-1">
+                    ส่งออกฐานข้อมูลจริงครบทั้ง 13 ชุดข้อมูล (สมาชิก, แต้ม Gamification, ประวัติการอ่าน, หนังสือ, ของรางวัล และแบบประเมิน) เป็นไฟล์ <code className="font-mono font-bold text-amber-200">.json</code> ฉบับสมบูรณ์ในคลิกเดียว
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-sky-200/90">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} className="text-amber-300" />
+                      สำรองข้อมูลล่าสุด: <strong className="text-white">{lastBackupAt || 'พร้อมสำรองข้อมูลทันที'}</strong>
+                    </span>
+                    <span className="hidden sm:inline text-white/30">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck size={12} className="text-emerald-300" />
+                      รองรับทั้ง Local Disk, /tmp Fallback และ Git Snapshot
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <button
+                  onClick={handleDownloadFullBackup}
+                  disabled={isBackingUp}
+                  className="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-950/30 transition-all cursor-pointer active:scale-95 disabled:opacity-70"
+                >
+                  {isBackingUp ? (
+                    <>
+                      <RefreshCw size={17} className="animate-spin" />
+                      <span>กำลังรวมไฟล์ Backup...</span>
+                    </>
+                  ) : backupSuccess ? (
+                    <>
+                      <CheckCircle2 size={17} className="text-emerald-900" />
+                      <span>ดาวน์โหลด Backup JSON สำเร็จ!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download size={17} />
+                      <span>ดาวน์โหลด Backup JSON ทั้งระบบ</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Mode Switcher Tabs */}
           <div className="flex items-center gap-2 mt-6 pt-6 border-t border-slate-100 overflow-x-auto">
             <button
@@ -940,6 +1072,14 @@ export default function AdminDatabasePage() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={() => handleDownloadCurrentTableJson(currentTable.name, currentTable.sampleData)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer active:scale-95"
+                      title={`ส่งออกเฉพาะตาราง ${currentTable.name} เป็นไฟล์ JSON`}
+                    >
+                      <Download size={13} />
+                      <span>Export JSON ตารางนี้</span>
+                    </button>
                     {activeTable === 'books' && (
                       <Link
                         href="/admin/import-pdf"
