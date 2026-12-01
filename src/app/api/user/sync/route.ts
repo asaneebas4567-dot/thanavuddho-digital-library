@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'กรุณาระบุอีเมล' }, { status: 400 });
     }
 
-    const updated = updateUserLoansAndPoints(email, loans || [], pointsDelta);
+    const updated = updateUserLoansAndPoints(email, Array.isArray(loans) ? loans : undefined, pointsDelta);
     if (!updated) {
       return NextResponse.json({ success: false, message: 'ไม่พบผู้ใช้ในระบบ' }, { status: 404 });
     }

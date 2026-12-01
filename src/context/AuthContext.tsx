@@ -43,36 +43,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const parsed: UserSession = JSON.parse(saved);
         setUser(parsed);
 
-        // Fetch fresh data from server
-        fetch(`/api/user/sync?email=${encodeURIComponent(parsed.email)}`)
+        // Fetch fresh authoritative data from server
+        fetch(`/api/user/sync?email=${encodeURIComponent(parsed.email)}`, { cache: 'no-store' })
           .then(res => res.json())
           .then(data => {
             if (data.success && data.user) {
-              // Preserve highest point balance to protect against serverless cold restarts without persistent disk
-              const localRewardPoints = parseInt(localStorage.getItem('dhamma_reward_points') || '0', 10);
-              const maxPoints = Math.max(data.user.points || 0, parsed.points || 0, localRewardPoints);
-              
-              const mergedUser: UserSession = {
+              // Trust server-authoritative point balance (ensures reward redemptions strictly deduct points)
+              const serverPoints = Math.max(0, data.user.points || 0);
+              const syncedUser: UserSession = {
                 ...data.user,
-                points: maxPoints
+                points: serverPoints
               };
 
-              setUser(mergedUser);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedUser));
-              localStorage.setItem('dhamma_reward_points', maxPoints.toString());
-
-              // If local points were higher than server (due to cold start), sync back up to server
-              if (maxPoints > (data.user.points || 0)) {
-                fetch('/api/user/sync', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ 
-                    email: parsed.email, 
-                    loans: mergedUser.loans, 
-                    pointsDelta: maxPoints - (data.user.points || 0) 
-                  }),
-                }).catch(() => {});
-              }
+              setUser(syncedUser);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedUser));
+              localStorage.setItem('dhamma_reward_points', serverPoints.toString());
             }
           })
           .catch(() => {});
@@ -82,6 +67,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  // Keep AuthContext user.points synchronized in real time when points are earned or deducted (e.g. reward redemption)
+  useEffect(() => {
+    const handlePointsSynced = (event: Event) => {
+      const customEvent = event as CustomEvent<{ points?: number }>;
+      if (typeof customEvent.detail?.points === 'number') {
+        const nextPoints = Math.max(0, customEvent.detail.points);
+        setUser(prev => {
+          if (!prev) return prev;
+          const updated = { ...prev, points: nextPoints };
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+            localStorage.setItem('dhamma_reward_points', nextPoints.toString());
+          } catch {}
+          return updated;
+        });
+      }
+    };
+
+    window.addEventListener('thanavuddho_points_synced', handlePointsSynced);
+    return () => {
+      window.removeEventListener('thanavuddho_points_synced', handlePointsSynced);
+    };
   }, []);
 
   // Login with Email/Phone + Password

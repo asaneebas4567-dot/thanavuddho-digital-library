@@ -74,8 +74,8 @@ export function useLearningPoints() {
         email = 'guest_reader@thanavuddho.library';
       }
 
-      // 2. Fetch from server API
-      const res = await fetch(`/api/points?email=${encodeURIComponent(email)}`);
+      // 2. Fetch authoritative balance from server API
+      const res = await fetch(`/api/points?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -87,15 +87,12 @@ export function useLearningPoints() {
           const remainingQuota = Math.max(0, dailyCap - dailyLearning);
           const isCapReached = dailyLearning >= dailyCap;
 
-          const serverPoints = data.user?.points || 0;
+          const serverPoints = Math.max(0, data.user?.points || 0);
           const localPoints = parseInt(localStorage.getItem('dhamma_reward_points') || '0', 10);
-          const savedUserStr = localStorage.getItem('thanavuddho_auth_user') || localStorage.getItem('dhamma_auth_user');
-          let savedUserPoints = 0;
-          if (savedUserStr) {
-            try { savedUserPoints = JSON.parse(savedUserStr).points || 0; } catch {}
-          }
-          // Always pick the maximum verified points to protect against serverless reset
-          const effectivePoints = Math.max(serverPoints, localPoints, savedUserPoints);
+          const isServerAuthoritative = Boolean(data.userExistsOnServer);
+
+          // For real registered accounts on server, ALWAYS trust server balance so redemptions strictly deduct points
+          const effectivePoints = isServerAuthoritative ? serverPoints : localPoints;
 
           setLearningState({
             isLoggedIn: Boolean(savedUserStr),
@@ -116,19 +113,17 @@ export function useLearningPoints() {
             recentTransactions: data.recentHistory || []
           });
 
-          // Sync localStorage reward points
+          // Strictly align localStorage caches with the authoritative balance
           localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
-
-          // If local points were higher than server, sync back to server so server catches up
-          if (effectivePoints > serverPoints && email && !email.startsWith('guest_')) {
-            fetch('/api/user/sync', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                email, 
-                pointsDelta: effectivePoints - serverPoints 
-              }),
-            }).catch(() => {});
+          if (savedUserStr && isServerAuthoritative) {
+            try {
+              const parsedAuth = JSON.parse(savedUserStr);
+              if (parsedAuth.points !== effectivePoints) {
+                parsedAuth.points = effectivePoints;
+                localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsedAuth));
+                window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: effectivePoints } }));
+              }
+            } catch {}
           }
         }
       } else {

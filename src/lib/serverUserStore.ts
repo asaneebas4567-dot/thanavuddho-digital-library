@@ -274,7 +274,7 @@ export function upsertGoogleUser(payload: GoogleJwtPayload): UserSession {
 // Update user loans and points
 export function updateUserLoansAndPoints(
   email: string, 
-  loans: LoanRecord[], 
+  loans?: LoanRecord[], 
   pointsDelta?: number
 ): UserSession | null {
   const users = getAllUsers();
@@ -283,7 +283,9 @@ export function updateUserLoansAndPoints(
 
   if (!user) return null;
 
-  user.loans = loans;
+  if (Array.isArray(loans)) {
+    user.loans = loans;
+  }
   if (typeof pointsDelta === 'number') {
     user.points = Math.max(0, user.points + pointsDelta);
   }

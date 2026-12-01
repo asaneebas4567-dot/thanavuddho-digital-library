@@ -167,7 +167,7 @@ export default function RewardsShopPage() {
   const fetchShopData = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch('/api/rewards');
+      const res = await fetch('/api/rewards', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -176,7 +176,7 @@ export default function RewardsShopPage() {
       }
 
       if (userEmail) {
-        const myRes = await fetch(`/api/rewards/my-redemptions?email=${encodeURIComponent(userEmail)}`);
+        const myRes = await fetch(`/api/rewards/my-redemptions?email=${encodeURIComponent(userEmail)}`, { cache: 'no-store' });
         if (myRes.ok) {
           const myData = await myRes.json();
           if (myData.success) {
@@ -257,8 +257,23 @@ export default function RewardsShopPage() {
         setSubmitError(data.message || 'ไม่สามารถแลกของรางวัลได้');
       } else {
         setSuccessRedemption(data.redemption);
-        refreshPoints();
-        fetchShopData();
+        // Immediately sync deducted points across localStorage, AuthContext, Navbar, and Rewards Shop
+        if (typeof data.remainingPoints === 'number' && typeof window !== 'undefined') {
+          const nextBalance = Math.max(0, data.remainingPoints);
+          try {
+            localStorage.setItem('dhamma_reward_points', nextBalance.toString());
+            const savedUserStr = localStorage.getItem('thanavuddho_auth_user');
+            if (savedUserStr) {
+              const parsed = JSON.parse(savedUserStr);
+              parsed.points = nextBalance;
+              localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsed));
+            }
+          } catch {}
+          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: nextBalance } }));
+          window.dispatchEvent(new Event('dhamma_points_updated'));
+        }
+        await refreshPoints();
+        await fetchShopData();
       }
     } catch (err: any) {
       setSubmitError(err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ');

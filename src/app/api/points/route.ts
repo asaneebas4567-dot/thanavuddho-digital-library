@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
+    userExistsOnServer: Boolean(foundUser),
     user: {
       id: activeUser.id,
       name: activeUser.name,
