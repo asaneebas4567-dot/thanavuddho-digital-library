@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLoan } from '@/context/LoanContext';
+import { useAuth } from '@/context/AuthContext';
 import { BookOpen, BookMarked, Check, RotateCcw, AlertCircle, Headphones, Lock, ShieldCheck, ShoppingCart, ExternalLink } from 'lucide-react';
 
 interface BookLoanActionProps {
@@ -30,6 +31,7 @@ export default function BookLoanAction({
   isExternalStore
 }: BookLoanActionProps) {
   const router = useRouter();
+  const { isAuthenticated, user } = useAuth();
   const { isMediaBorrowed, borrowMedia, returnMediaByBookId, activeLoanCount, maxLoans, loans } = useLoan();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
@@ -48,6 +50,14 @@ export default function BookLoanAction({
 
   const handleBorrow = (e: React.MouseEvent) => {
     e.preventDefault();
+
+    // STRICT LOGIN GATE: Redirect unauthenticated users straight to Register/Login page
+    if (!isAuthenticated || !user?.email) {
+      const targetRedirect = `/books/${encodeURIComponent(bookId)}`;
+      router.push(`/login?tab=register&reason=borrow&redirect=${encodeURIComponent(targetRedirect)}`);
+      return;
+    }
+
     if (activeLoanCount >= maxLoans) {
       setIsError(true);
       setFeedback(`คุณยืมหนังสือครบโควตาสูงสุด ${maxLoans} เล่มแล้ว กรุณาคืนเล่มเดิมก่อน`);
@@ -61,6 +71,12 @@ export default function BookLoanAction({
       type: 'book',
       cover: bookCover
     });
+
+    if (res.requiresAuth) {
+      const targetRedirect = `/books/${encodeURIComponent(bookId)}`;
+      router.push(`/login?tab=register&reason=borrow&redirect=${encodeURIComponent(targetRedirect)}`);
+      return;
+    }
 
     setIsError(!res.success);
     setFeedback(res.message);

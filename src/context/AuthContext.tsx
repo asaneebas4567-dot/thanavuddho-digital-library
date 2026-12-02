@@ -107,6 +107,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.user) {
         setUser(data.user);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
+        localStorage.setItem('dhamma_reward_points', String(Math.max(0, data.user.points || 0)));
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, data.user.points || 0) } }));
+          window.dispatchEvent(new Event('dhamma_points_updated'));
+        }
 
         if (data.welcomeBonus?.isNewMemberWelcome && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('thanavuddho_new_member_welcome', {
@@ -115,7 +121,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               userName: data.user.name
             }
           }));
-          window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
         return { success: true, message: data.message || 'เข้าสู่ระบบสำเร็จ' };
@@ -143,6 +148,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (resData.success && resData.user) {
         setUser(resData.user);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(resData.user));
+        localStorage.setItem('dhamma_reward_points', String(Math.max(0, resData.user.points || 0)));
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, resData.user.points || 0) } }));
+          window.dispatchEvent(new Event('dhamma_points_updated'));
+        }
 
         if (resData.welcomeBonus?.isNewMemberWelcome && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('thanavuddho_new_member_welcome', {
@@ -151,7 +162,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               userName: resData.user.name
             }
           }));
-          window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
         return { success: true, message: resData.message || 'ลงทะเบียนสมาชิกสำเร็จ' };
@@ -180,6 +190,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.user) {
         setUser(data.user);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
+        localStorage.setItem('dhamma_reward_points', String(Math.max(0, data.user.points || 0)));
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, data.user.points || 0) } }));
+          window.dispatchEvent(new Event('dhamma_points_updated'));
+        }
 
         if (data.welcomeBonus?.isNewMemberWelcome && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('thanavuddho_new_member_welcome', {
@@ -188,7 +204,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               userName: data.user.name
             }
           }));
-          window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
         return { success: true, message: data.message || 'เข้าสู่ระบบสำเร็จ' };
@@ -202,12 +217,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Logout
+  // Logout — strictly clears cached points & loans so guests start clean at 0
   const logout = () => {
     setUser(null);
     setIsHumanVerified(false);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('dhamma_reward_points');
+      localStorage.removeItem('thanavuddho_loans');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: 0 } }));
+        window.dispatchEvent(new Event('dhamma_points_updated'));
+      }
     } catch {}
   };
 

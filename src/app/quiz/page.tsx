@@ -265,8 +265,10 @@ function QuizGamificationContent() {
 
       if (earnResult?.pointsEarned && earnResult.pointsEarned > 0) {
         triggerFlyingCoins({ count: 20, sound: true });
-        setQuizPointsNotice(`ได้รับ +${earnResult.pointsEarned.toLocaleString()} แต้ม เข้ากระเป๋าแต้มสะสมเรียบร้อยแล้ว!`);
+        setQuizPointsNotice(`ได้รับ +${earnResult.pointsEarned.toLocaleString()} แต้ม เข้ากระเป๋าแต้มสะสมเรียบร้อยแล้ว! (ยอดคงเหลือ ${earnResult.currentBalance?.toLocaleString() ?? ''} แต้ม)`);
         await refreshPoints();
+      } else if (earnResult?.requiresLogin) {
+        setQuizPointsNotice('ผ่านแบบทดสอบแล้ว! กรุณาเข้าสู่ระบบหรือสมัครสมาชิกเพื่อสะสมแต้มจริงเข้าบัญชี');
       } else if (earnResult?.alreadyEarned) {
         setQuizPointsNotice('ท่านเคยได้รับแต้มจากแบบทดสอบชุดนี้แล้ว (บันทึกผลคะแนนเรียบร้อย)');
       }

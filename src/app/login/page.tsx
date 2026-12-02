@@ -33,6 +33,7 @@ function LoginPageContent() {
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/dashboard';
   const tabParam = searchParams.get('tab');
+  const reasonParam = searchParams.get('reason');
 
   const { 
     user, 
@@ -332,6 +333,17 @@ function LoginPageContent() {
           ) : (
             <div className="space-y-5">
               
+              {/* Borrow Auth Gate Notice */}
+              {reasonParam === 'borrow' && (
+                <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-[#073B65] text-xs font-semibold flex items-start gap-2.5 animate-in fade-in">
+                  <BookMarked size={16} className="text-[#079FE8] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-extrabold block text-sm">กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนยืมหนังสือ</span>
+                    <span className="text-slate-600 font-normal">สมัครสมาชิกฟรี ใช้เวลาไม่ถึง 1 นาที ยืมอ่านหนังสือลิขสิทธิ์ได้ทันที 3 เล่มพร้อมสะสมแต้มจริง</span>
+                  </div>
+                </div>
+              )}
+
               {/* Alert Status */}
               {authError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">

@@ -99,6 +99,12 @@ export default function BookPreviewModal({ book, isOpen, onClose }: BookPreviewM
       cover: coverUrl
     });
 
+    if (res.requiresAuth) {
+      const targetRedirect = `/books/${encodeURIComponent(book.id)}`;
+      window.location.href = `/login?tab=register&reason=borrow&redirect=${encodeURIComponent(targetRedirect)}`;
+      return;
+    }
+
     setIsError(!res.success);
     setFeedback(res.message);
     setTimeout(() => setFeedback(null), 3000);

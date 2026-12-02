@@ -48,12 +48,24 @@ export default function BorrowButton({
       return;
     }
 
+    if (!isAuthenticated || !user?.email) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/books';
+      router.push(`/login?tab=register&reason=borrow&redirect=${encodeURIComponent(currentPath)}`);
+      return;
+    }
+
     const res = borrowMedia({
       id: mediaId,
       title: mediaTitle,
       type: mediaType,
       cover: mediaCover
     });
+
+    if (res.requiresAuth) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/books';
+      router.push(`/login?tab=register&reason=borrow&redirect=${encodeURIComponent(currentPath)}`);
+      return;
+    }
 
     setIsError(!res.success);
     setFeedback(res.message);

@@ -298,6 +298,7 @@ export interface EarnEventParams {
   customPoints?: number;
   customTitle?: string;
   customDetail?: string;
+  clientKnownPoints?: number;
 }
 
 export interface EarnEventResult {
@@ -320,22 +321,35 @@ export interface EarnEventResult {
 }
 
 export function processEarnPoints(params: EarnEventParams): EarnEventResult {
-  const emailLower = params.userEmail.toLowerCase();
+  const emailLower = (params.userEmail || '').trim().toLowerCase();
+
+  // STRICT AUTH RULE: Only genuine logged-in member emails can earn and accumulate points
+  if (!emailLower || emailLower.startsWith('guest_') || !emailLower.includes('@')) {
+    return {
+      success: false,
+      pointsEarned: 0,
+      currentBalance: 0,
+      message: 'เฉพาะสมาชิกที่เข้าสู่ระบบเท่านั้นจึงจะได้รับคะแนนสะสม',
+    };
+  }
+
   const existingUser = getUserByEmail(emailLower);
   let user: UserSession;
 
   if (existingUser) {
     user = existingUser;
   } else {
+    // Rehydrate logged-in member baseline on cold serverless instances using verified client balance
+    const baselinePoints = Math.max(0, Number(params.clientKnownPoints) || 0);
     const allUsers = getAllUsers();
     user = {
       id: `usr_${Date.now()}`,
-      memberCardId: `GUEST-${Math.floor(1000 + Math.random() * 9000)}`,
+      memberCardId: `69${Math.floor(100 + Math.random() * 899)}`,
       email: emailLower,
-      name: emailLower.startsWith('guest_') ? 'ผู้ศึกษาธรรม' : emailLower.split('@')[0],
+      name: emailLower.split('@')[0],
       picture: `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(emailLower)}`,
       email_verified: false,
-      points: 0,
+      points: baselinePoints,
       loans: [],
       boundType: 'email',
       createdAt: new Date().toISOString(),

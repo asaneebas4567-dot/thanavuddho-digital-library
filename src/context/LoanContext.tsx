@@ -8,7 +8,7 @@ import { useAuth } from './AuthContext';
 interface LoanContextType {
   loans: LoanRecord[];
   activeLoans: LoanRecord[];
-  borrowMedia: (item: { id: string; title: string; type: MediaType; cover: string }) => { success: boolean; message: string };
+  borrowMedia: (item: { id: string; title: string; type: MediaType; cover: string }) => { success: boolean; message: string; requiresAuth?: boolean };
   returnMedia: (loanId: string) => void;
   returnMediaByBookId: (bookId: string) => boolean;
   renewMedia: (loanId: string) => { success: boolean; message: string };
@@ -61,47 +61,42 @@ export function LoanProvider({ children }: { children: React.ReactNode }) {
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const maxLoans = 3;
 
-  // Load from user session or localStorage on mount/user change
+  // Load strictly from authenticated user session — guests cannot hold active book loans
   useEffect(() => {
-    if (user) {
+    if (user && user.email) {
       if (Array.isArray(user.loans)) {
         setLoans(user.loans);
       } else {
         setLoans([]);
       }
     } else {
-      try {
-        const saved = localStorage.getItem('thanavuddho_loans');
-        if (saved) {
-          setLoans(JSON.parse(saved));
-        } else {
-          setLoans([]);
-        }
-      } catch {
-        setLoans([]);
-      }
+      setLoans([]);
     }
-  }, [user?.email]);
+  }, [user?.email, user?.loans]);
 
-  // Save to localStorage & sync with server if logged in
+  // Save & sync strictly for authenticated members
   const saveLoans = (newLoans: LoanRecord[]) => {
+    if (!user || !user.email) {
+      setLoans([]);
+      return;
+    }
     setLoans(newLoans);
     try {
       localStorage.setItem('thanavuddho_loans', JSON.stringify(newLoans));
     } catch {}
 
-    if (user) {
-      syncUserLoans(newLoans).catch(() => {});
-    }
+    syncUserLoans(newLoans).catch(() => {});
   };
 
-  const activeLoans = loans.filter(l => l.status === 'active');
+  const activeLoans = user && user.email ? loans.filter(l => l.status === 'active') : [];
 
   const isMediaBorrowed = (mediaId: string) => {
+    if (!user || !user.email) return false;
     return activeLoans.some(l => areMediaIdsMatching(l.media_id, mediaId));
   };
 
   const returnMediaByBookId = (bookId: string): boolean => {
+    if (!user || !user.email) return false;
     const target = activeLoans.find(l => areMediaIdsMatching(l.media_id, bookId));
     if (target) {
       returnMedia(target.id);
@@ -111,6 +106,15 @@ export function LoanProvider({ children }: { children: React.ReactNode }) {
   };
 
   const borrowMedia = (item: { id: string; title: string; type: MediaType; cover: string }) => {
+    // STRICT AUTH GATE: Unauthenticated guests MUST register/login before borrowing
+    if (!user || !user.email) {
+      return {
+        success: false,
+        requiresAuth: true,
+        message: 'กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนทำรายการยืมหนังสือ'
+      };
+    }
+
     if (activeLoans.length >= maxLoans) {
       return { 
         success: false, 
@@ -131,7 +135,7 @@ export function LoanProvider({ children }: { children: React.ReactNode }) {
 
     const newLoan: LoanRecord = {
       id: `loan-${Date.now()}`,
-      user_id: user ? user.id : 'guest',
+      user_id: user.id,
       media_id: item.id,
       media_type: item.type,
       media_title: item.title,

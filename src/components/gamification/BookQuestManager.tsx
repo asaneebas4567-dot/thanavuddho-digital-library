@@ -512,15 +512,8 @@ export default function BookQuestManager({
         setCompletedQuestIds(nextCompleted);
         if (typeof window !== 'undefined') {
           localStorage.setItem(`dhamma_quests_${bookId}`, JSON.stringify(nextCompleted));
-          
-          // Also update global reward points
-          try {
-            const currentPoints = parseInt(localStorage.getItem('dhamma_reward_points') || '0', 10);
-            localStorage.setItem('dhamma_reward_points', (currentPoints + pointsEarned).toString());
-            window.dispatchEvent(new Event('dhamma_points_updated'));
-          } catch {}
 
-          // Record quiz points to server database (exempt from 100 P daily learning cap)
+          // Record real quiz points strictly to authenticated member's server account & sync balance
           recordEarn({
             type: 'quiz_chapter',
             sourceId: activeQuest.id,

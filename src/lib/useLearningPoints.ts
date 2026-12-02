@@ -49,29 +49,48 @@ export function useLearningPoints() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Load user & points from server or LocalStorage
+  // Load user & points strictly for logged-in members (guests always have 0 points)
   const refreshPoints = useCallback(async () => {
     if (typeof window === 'undefined') return;
 
     try {
-      // 1. Get logged in user from localStorage
       let email = '';
       let name = 'ผู้ศึกษาธรรม';
       let picture = '';
+      let savedAuthPoints = 0;
 
       const savedUserStr = localStorage.getItem('thanavuddho_auth_user') || localStorage.getItem('dhamma_auth_user');
       if (savedUserStr) {
         try {
           const parsed = JSON.parse(savedUserStr);
-          email = parsed.email || '';
+          email = (parsed.email || '').trim().toLowerCase();
           name = parsed.name || 'ผู้ศึกษาธรรม';
           picture = parsed.picture || '';
+          savedAuthPoints = Math.max(0, Number(parsed.points) || 0);
         } catch {}
       }
 
-      // Default fallback email for guest if none logged in
-      if (!email) {
-        email = 'guest_reader@thanavuddho.library';
+      // STRICT AUTH RULE: If not logged in (or guest email), reset balance to 0
+      if (!email || email.startsWith('guest_') || !email.includes('@')) {
+        setLearningState({
+          isLoggedIn: false,
+          userEmail: '',
+          userName: 'ผู้ศึกษาธรรม',
+          userPicture: '',
+          availablePoints: 0,
+          todayPoints: 0,
+          dailyLearningPoints: 0,
+          dailyLearningCap: 100,
+          remainingDailyQuota: 100,
+          isDailyCapReached: false,
+          chaptersReadToday: 0,
+          articlesReadToday: 0,
+          videoMinutesToday: 0,
+          audioMinutesToday: 0,
+          quizzesCompletedToday: 0,
+          recentTransactions: []
+        });
+        return;
       }
 
       // 2. Fetch authoritative balance from server API
@@ -87,15 +106,15 @@ export function useLearningPoints() {
           const remainingQuota = Math.max(0, dailyCap - dailyLearning);
           const isCapReached = dailyLearning >= dailyCap;
 
-          const serverPoints = Math.max(0, data.user?.points || 0);
-          const localPoints = parseInt(localStorage.getItem('dhamma_reward_points') || '0', 10);
+          const serverPoints = Math.max(0, Number(data.user?.points) || 0);
           const isServerAuthoritative = Boolean(data.userExistsOnServer);
 
-          // For real registered accounts on server, ALWAYS trust server balance so redemptions strictly deduct points
-          const effectivePoints = isServerAuthoritative ? serverPoints : localPoints;
+          // If server has the member record, trust server balance (ensures redemptions deduct & real additions persist).
+          // Only fallback to savedAuthPoints if a serverless cold instance hasn't hydrated this member yet.
+          const effectivePoints = isServerAuthoritative ? serverPoints : savedAuthPoints;
 
           setLearningState({
-            isLoggedIn: Boolean(savedUserStr),
+            isLoggedIn: true,
             userEmail: email,
             userName: data.user?.name || name,
             userPicture: data.user?.picture || picture,
@@ -113,7 +132,7 @@ export function useLearningPoints() {
             recentTransactions: data.recentHistory || []
           });
 
-          // Strictly align localStorage caches with the authoritative balance
+          // Strictly align localStorage caches with the real logged-in member balance
           localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
           if (savedUserStr && isServerAuthoritative) {
             try {
@@ -127,11 +146,11 @@ export function useLearningPoints() {
           }
         }
       } else {
-        // Fallback local storage
-        const localPoints = parseInt(localStorage.getItem('dhamma_reward_points') || '0', 10);
         setLearningState(prev => ({
           ...prev,
-          availablePoints: localPoints
+          isLoggedIn: true,
+          userEmail: email,
+          availablePoints: savedAuthPoints
         }));
       }
     } catch (err) {
@@ -144,21 +163,33 @@ export function useLearningPoints() {
   useEffect(() => {
     refreshPoints();
 
-    // Listen to global point update events
     const handlePointsUpdated = () => {
       refreshPoints();
     };
 
+    const handlePointsSynced = (event: Event) => {
+      const custom = event as CustomEvent<{ points?: number }>;
+      if (typeof custom.detail?.points === 'number') {
+        const nextPoints = Math.max(0, custom.detail.points);
+        setLearningState(prev => ({
+          ...prev,
+          availablePoints: nextPoints,
+        }));
+      }
+    };
+
     window.addEventListener('dhamma_points_updated', handlePointsUpdated);
+    window.addEventListener('thanavuddho_points_synced', handlePointsSynced);
     window.addEventListener('storage', handlePointsUpdated);
 
     return () => {
       window.removeEventListener('dhamma_points_updated', handlePointsUpdated);
+      window.removeEventListener('thanavuddho_points_synced', handlePointsSynced);
       window.removeEventListener('storage', handlePointsUpdated);
     };
   }, [refreshPoints]);
 
-  // Earn points action
+  // Earn points action — STRICTLY for authenticated logged-in members only!
   const recordEarn = useCallback(async (params: {
     type: 
       | 'read_chapter' 
@@ -181,16 +212,29 @@ export function useLearningPoints() {
   }) => {
     if (typeof window === 'undefined') return null;
 
-    let email = learningState.userEmail;
-    if (!email) {
-      const savedUserStr = localStorage.getItem('thanavuddho_auth_user') || localStorage.getItem('dhamma_auth_user');
-      if (savedUserStr) {
-        try {
-          email = JSON.parse(savedUserStr).email;
-        } catch {}
-      }
+    let email = '';
+    let knownBalance = learningState.availablePoints || 0;
+    const savedUserStr = localStorage.getItem('thanavuddho_auth_user') || localStorage.getItem('dhamma_auth_user');
+    if (savedUserStr) {
+      try {
+        const parsed = JSON.parse(savedUserStr);
+        email = (parsed.email || '').trim().toLowerCase();
+        if (typeof parsed.points === 'number') {
+          knownBalance = Math.max(0, parsed.points);
+        }
+      } catch {}
     }
-    if (!email) email = 'guest_reader@thanavuddho.library';
+
+    // STRICT AUTH RULE: Do NOT award points to unauthenticated guests
+    if (!email || email.startsWith('guest_') || !email.includes('@')) {
+      return {
+        success: false,
+        requiresLogin: true,
+        pointsEarned: 0,
+        currentBalance: 0,
+        message: 'กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนเพื่อรับแต้มสะสม'
+      };
+    }
 
     try {
       const res = await fetch('/api/points', {
@@ -198,6 +242,7 @@ export function useLearningPoints() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email,
+          clientKnownPoints: knownBalance,
           ...params
         })
       });
@@ -205,7 +250,35 @@ export function useLearningPoints() {
       if (res.ok) {
         const result = await res.json();
         if (result.success && result.pointsEarned > 0) {
+          // Exact real addition: previous verified balance + newly earned points
+          const expectedSum = knownBalance + result.pointsEarned;
+          const nextBalance =
+            typeof result.currentBalance === 'number' && result.currentBalance >= expectedSum
+              ? result.currentBalance
+              : expectedSum;
+
+          setLearningState(prev => ({
+            ...prev,
+            availablePoints: nextBalance,
+            todayPoints: (prev.todayPoints || 0) + result.pointsEarned,
+          }));
+
+          try {
+            localStorage.setItem('dhamma_reward_points', nextBalance.toString());
+            if (savedUserStr) {
+              const parsedAuth = JSON.parse(savedUserStr);
+              parsedAuth.points = nextBalance;
+              localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsedAuth));
+            }
+          } catch {}
+
+          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: nextBalance } }));
           window.dispatchEvent(new Event('dhamma_points_updated'));
+
+          return {
+            ...result,
+            currentBalance: nextBalance,
+          };
         }
         return result;
       }
@@ -213,7 +286,7 @@ export function useLearningPoints() {
       console.error('Error reporting earn points:', err);
     }
     return null;
-  }, [learningState.userEmail]);
+  }, [learningState.availablePoints]);
 
   return {
     ...learningState,

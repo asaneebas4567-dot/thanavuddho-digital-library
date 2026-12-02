@@ -367,12 +367,22 @@ function BookReaderContent({ bookId }: { bookId: string }) {
                     <button
                       type="button"
                       onClick={() => {
+                        if (!user?.email) {
+                          const targetRedirect = `/reader/${encodeURIComponent(book.id || bookId)}`;
+                          window.location.href = `/login?tab=register&reason=borrow&redirect=${encodeURIComponent(targetRedirect)}`;
+                          return;
+                        }
                         const res = borrowMedia({
                           id: book.id || bookId,
                           title: book.title || 'หนังสือธรรมะ',
                           type: 'book',
                           cover: secureCover
                         });
+                        if (res.requiresAuth) {
+                          const targetRedirect = `/reader/${encodeURIComponent(book.id || bookId)}`;
+                          window.location.href = `/login?tab=register&reason=borrow&redirect=${encodeURIComponent(targetRedirect)}`;
+                          return;
+                        }
                         if (!res.success) {
                           setBorrowFeedback(res.message);
                         }

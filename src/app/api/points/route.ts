@@ -11,18 +11,35 @@ import { UserSession } from '@/types/auth';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const email = searchParams.get('email');
+  const email = (searchParams.get('email') || '').trim().toLowerCase();
 
-  if (!email) {
-    return NextResponse.json({ success: false, message: 'กรุณาระบุอีเมล' }, { status: 400 });
+  if (!email || email.startsWith('guest_') || !email.includes('@')) {
+    return NextResponse.json({
+      success: true,
+      userExistsOnServer: false,
+      user: null,
+      today: {
+        dailyLearningPoints: 0,
+        dailyLearningCap: 100,
+        remainingDailyQuota: 100,
+        isDailyCapReached: false,
+        pointsEarnedToday: 0,
+        chaptersRead: [],
+        articlesRead: [],
+        videoSeconds: 0,
+        audioSeconds: 0,
+        quizzesCompleted: [],
+      },
+      recentHistory: [],
+    });
   }
 
-  let foundUser = getUserByEmail(email);
+  const foundUser = getUserByEmail(email);
   const activeUser: UserSession = foundUser || {
     id: `usr_${Date.now()}`,
-    memberCardId: `GUEST-${Math.floor(1000 + Math.random() * 9000)}`,
-    email: email.toLowerCase(),
-    name: email.startsWith('guest_') ? 'ผู้ศึกษาธรรม' : email.split('@')[0],
+    memberCardId: `MB-${Math.floor(1000 + Math.random() * 9000)}`,
+    email,
+    name: email.split('@')[0],
     picture: `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(email)}`,
     email_verified: false,
     points: 0,
@@ -72,15 +89,24 @@ export async function POST(req: NextRequest) {
       durationSeconds,
       customPoints,
       customTitle,
-      customDetail 
+      customDetail,
+      clientKnownPoints
     } = body;
 
-    if (!email || !type) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || cleanEmail.startsWith('guest_') || !cleanEmail.includes('@')) {
+      return NextResponse.json(
+        { success: false, requiresLogin: true, pointsEarned: 0, message: 'กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนสะสมแต้ม' },
+        { status: 401 }
+      );
+    }
+
+    if (!type) {
       return NextResponse.json({ success: false, message: 'ข้อมูลไม่ครบถ้วน' }, { status: 400 });
     }
 
     const result = processEarnPoints({
-      userEmail: email,
+      userEmail: cleanEmail,
       type,
       sourceId,
       chapterIndex,
@@ -89,7 +115,8 @@ export async function POST(req: NextRequest) {
       durationSeconds,
       customPoints,
       customTitle,
-      customDetail
+      customDetail,
+      clientKnownPoints
     });
 
     return NextResponse.json(result);
