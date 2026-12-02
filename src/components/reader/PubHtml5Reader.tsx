@@ -8,6 +8,7 @@ import { useLearningPoints } from '@/lib/useLearningPoints';
 import { useLoan } from '@/context/LoanContext';
 import LazadaRewardPopup, { RewardCelebrationData } from '@/components/rewards/LazadaRewardPopup';
 import DailyReadingSummaryModal from '@/components/reader/DailyReadingSummaryModal';
+import DhammaMomentsController from '@/components/reader/DhammaMomentsController';
 
 interface PubHtml5ReaderProps {
   book: {
@@ -297,6 +298,12 @@ export default function PubHtml5Reader({ book, hasLocalPdf }: PubHtml5ReaderProp
         bookTitle={book.title}
         onClaimAndExit={handleClaimReadingRewardAndExit}
         onContinueReading={() => setShowExitSummaryModal(false)}
+      />
+
+      {/* DHAMMA MOMENTS (Independent Central Reflection System) */}
+      <DhammaMomentsController
+        bookId={book.id}
+        isBlockedByDialog={showCelebration || showExitSummaryModal}
       />
     </div>
   );

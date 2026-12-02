@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { loadPdfDocument, renderPdfPageToCanvas, unloadPdfDocument, searchPdfText, SearchMatch } from '@/lib/pdfReaderHelper';
 import BookQuestManager from '@/components/gamification/BookQuestManager';
+import DhammaMomentsController from '@/components/reader/DhammaMomentsController';
 import LazadaRewardPopup, { RewardCelebrationData } from '@/components/rewards/LazadaRewardPopup';
 import PubHtml5Reader from '@/components/reader/PubHtml5Reader';
 import DailyReadingSummaryModal from '@/components/reader/DailyReadingSummaryModal';
@@ -1971,6 +1972,23 @@ function PremiumFlipbookCore({ book, initialPage = 1 }: PremiumBookReaderProps) 
         bookTitle={book.title}
         onClaimAndExit={handleClaimReadingRewardAndExit}
         onContinueReading={() => setShowExitSummaryModal(false)}
+      />
+
+      {/* =========================================================================
+          DHAMMA MOMENTS (Independent Central Reflection System — Strictly Separate from Quests)
+         ========================================================================= */}
+      <DhammaMomentsController
+        bookId={book.id}
+        currentPage={currentPage}
+        isBlockedByDialog={
+          isTOCDrawerOpen ||
+          isQuestDrawerOpen ||
+          isSettingsOpen ||
+          isMobileOptionsOpen ||
+          isSearchOpen ||
+          isRewardPopupOpen ||
+          showExitSummaryModal
+        }
       />
 
     </div>

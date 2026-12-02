@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
     const customQuests = readPersistentFile<unknown[]>('customQuests.json', []);
     const persistentSurveys = readPersistentFile<unknown[]>('persistentSurveys.json', []);
     const homeShowcaseSettings = readPersistentFile<Record<string, unknown>>('homeShowcaseSettings.json', {});
+    const dhammaMomentsConfig = readPersistentFile<Record<string, unknown>>('dhammaMomentsConfig.json', {});
 
     const backupPayload = {
       metadata: {
@@ -82,6 +83,7 @@ export async function GET(req: NextRequest) {
         customQuests,
         surveys: persistentSurveys,
         homeShowcaseSettings,
+        dhammaMomentsConfig,
       },
     };
 

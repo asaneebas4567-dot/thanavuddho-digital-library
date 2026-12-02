@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useAdminSession } from '@/lib/useAdminAuth';
+import DhammaMomentsAdminPanel from '@/components/admin/DhammaMomentsAdminPanel';
 import { FlexibleShowcaseItem, ShowcaseItemType } from '@/types';
 
 export default function AdminDashboardPage() {
@@ -52,7 +53,7 @@ export default function AdminDashboardPage() {
   const [passcodeError, setPasscodeError] = useState(false);
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<'overview' | 'books' | 'videos' | 'podcasts' | 'home_showcase' | 'users'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'books' | 'videos' | 'podcasts' | 'dhamma_moments' | 'home_showcase' | 'users'>('overview');
 
   // Data States
   const [books, setBooks] = useState<any[]>([]);
@@ -960,6 +961,15 @@ export default function AdminDashboardPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('dhamma_moments')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${activeTab === 'dhamma_moments' ? 'bg-[#8C6B32] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+          >
+            <BookOpen size={16} />
+            <span>ข้อคิดระหว่างอ่าน (Dhamma Moments)</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('home_showcase')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${activeTab === 'home_showcase' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
               }`}
@@ -968,6 +978,11 @@ export default function AdminDashboardPage() {
             <span>ปรับแต่งหน้าแรก & ประกาศ (Showcase)</span>
           </button>
         </div>
+
+        {/* =========================================================================
+            TAB: DHAMMA MOMENTS MANAGEMENT (Independent from Book Quests)
+           ========================================================================= */}
+        {activeTab === 'dhamma_moments' && <DhammaMomentsAdminPanel />}
 
         {/* =========================================================================
             TAB 1: OVERVIEW DASHBOARD

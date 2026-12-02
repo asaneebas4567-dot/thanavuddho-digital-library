@@ -616,7 +616,7 @@ export default function BookQuestManager({
           2. MAIN QUEST MODAL (Interactive Dhamma Quiz & Lore View)
          ========================================================================= */}
       {activeQuest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto">
+        <div role="dialog" aria-modal="true" data-quest-modal-open="true" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto">
           {/* Backdrop: Strictly un-dismissible while quest is incomplete */}
           <div 
             onClick={() => {
