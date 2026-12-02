@@ -287,7 +287,7 @@ export default async function ArticleReaderPage({ params }: { params: Promise<{ 
             <div>
               <h4 className="font-black text-base sm:text-lg">ศึกษาจบแล้ว? มาทำแบบทดสอบวัดระดับปัญญากัน</h4>
               <p className="text-xs text-amber-100 mt-1">
-                ตอบคำถามจากหลักธรรมข้อนี้เพื่อสะสมแต้ม XP เลเวลอัป และปลดล็อกเหรียญรางวัล
+                ตอบคำถามจากหลักธรรมข้อนี้เพื่อสะสมแต้มคะแนน และปลดล็อกเหรียญรางวัล
               </p>
             </div>
           </div>

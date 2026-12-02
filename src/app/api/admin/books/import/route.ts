@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { checkDuplicateBook, upsertCustomBook, getAllCombinedBooks } from '@/lib/serverBookStore';
+import { requireAdmin } from '@/lib/adminAuth';
 import { Book } from '@/types';
 
 // GET: Check duplicate or list custom books
@@ -21,17 +22,9 @@ export async function GET(req: NextRequest) {
 
 // POST: Import new PDF book with auto-extracted cover and duplicate guard
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
-    // Security check: Block unauthorized public uploads
-    const authHeader = req.headers.get('authorization') || req.headers.get('x-admin-key');
-    const validKeys = ['thanavuddho-admin-2568', 'admin2568', 'admin69', 'thanavuddho2026', '69001'];
-    const cleanKey = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
-    if (!validKeys.includes(cleanKey) && !authHeader?.includes('thanavuddho')) {
-      return NextResponse.json({
-        success: false,
-        message: 'ระบบปิดรับการอัปโหลดไฟล์จากบุคคลภายนอกเพื่อความปลอดภัย เฉพาะผู้ดูแลระบบที่ได้รับอนุญาตเท่านั้น'
-      }, { status: 403 });
-    }
 
     const formData = await req.formData();
     const pdfFile = formData.get('pdf') as File | null;

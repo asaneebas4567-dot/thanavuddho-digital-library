@@ -24,38 +24,20 @@ import {
   KeyRound
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminSession } from '@/lib/useAdminAuth';
 import { VideoKnowledgeItem, UnansweredQueryLog } from '@/types';
 
 export default function AdminVideosPage() {
   const { user } = useAuth();
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const { isUnlocked, unlockWithPasscode } = useAdminSession();
   const [passcodeInput, setPasscodeInput] = useState('');
   const [passcodeError, setPasscodeError] = useState(false);
 
-  // Sync unlock session
-  useEffect(() => {
-    if (user && (user.role === 'admin' || user.email === 'asaneebas4567@gmail.com' || user.email === 'thanavuddho.dhamma@gmail.com')) {
-      setIsUnlocked(true);
-      return;
-    }
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('thanavuddho_admin_session') || localStorage.getItem('thanavuddho_admin_session');
-      if (saved === 'active') {
-        setIsUnlocked(true);
-      }
-    }
-  }, [user]);
-
-  const handlePasscodeUnlock = (e: React.FormEvent) => {
+  const handlePasscodeUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = passcodeInput.trim();
-    if (clean === 'admin69' || clean === 'thanavuddho2026' || clean === '69001') {
-      setIsUnlocked(true);
+    const res = await unlockWithPasscode(passcodeInput);
+    if (res.success) {
       setPasscodeError(false);
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('thanavuddho_admin_session', 'active');
-        localStorage.setItem('thanavuddho_admin_session', 'active');
-      }
     } else {
       setPasscodeError(true);
     }
@@ -298,7 +280,7 @@ export default function AdminVideosPage() {
                 <KeyRound size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="password"
-                  placeholder="ป้อนรหัสแอดมิน เช่น admin69"
+                  placeholder="ป้อนรหัสผ่านผู้ดูแลระบบ"
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm font-mono font-bold"

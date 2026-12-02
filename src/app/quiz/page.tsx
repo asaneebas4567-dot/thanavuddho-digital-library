@@ -38,13 +38,13 @@ function QuizGamificationContent() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [timeLeftSeconds, setTimeLeftSeconds] = useState(0);
   const [userScore, setUserScore] = useState(0);
-  const [userXP, setUserXP] = useState(720);
+  const [quizPointsNotice, setQuizPointsNotice] = useState<string | null>(null);
   const [badges, setBadges] = useState<Badge[]>(initialBadges);
   const [earnedBadge, setEarnedBadge] = useState<Badge | null>(null);
   const [certificate, setCertificate] = useState<DhammaCertificate | null>(null);
   const [showCertificateModal, setShowCertificateModal] = useState(false);
 
-  const { recordEarn, availablePoints } = useLearningPoints();
+  const { recordEarn, availablePoints, userName, refreshPoints } = useLearningPoints();
 
   // Helper for Colorful Thematic Stickers & Emotion Styling (Article Card Style)
   const getQuizTheme = (quiz: Quiz) => {
@@ -236,7 +236,7 @@ function QuizGamificationContent() {
     }));
   };
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = async () => {
     if (!activeQuiz) return;
 
     let correctCount = 0;
@@ -249,16 +249,12 @@ function QuizGamificationContent() {
     const scorePercent = Math.round((correctCount / activeQuiz.questions.length) * 100);
     setUserScore(scorePercent);
     setIsSubmitted(true);
+    setQuizPointsNotice(null);
 
     // If passed
     if (scorePercent >= activeQuiz.passing_score) {
-      setUserXP(prev => prev + activeQuiz.xp_reward);
-
-      // Trigger visual flying coin animation into Navbar balance
-      triggerFlyingCoins({ count: 20, sound: true });
-
-      // Record points into database
-      recordEarn({
+      // Record real points into server database & sync balance
+      const earnResult = await recordEarn({
         type: activeQuiz.level === 'comprehensive' ? 'quiz_book_finish' : 'quiz_chapter',
         sourceId: activeQuiz.id,
         chapterTitle: activeQuiz.title,
@@ -266,6 +262,14 @@ function QuizGamificationContent() {
         customTitle: activeQuiz.title,
         customDetail: `ผ่านเกณฑ์การทดสอบ ${scorePercent}% ได้รับ +${activeQuiz.xp_reward} P`
       });
+
+      if (earnResult?.pointsEarned && earnResult.pointsEarned > 0) {
+        triggerFlyingCoins({ count: 20, sound: true });
+        setQuizPointsNotice(`ได้รับ +${earnResult.pointsEarned.toLocaleString()} แต้ม เข้ากระเป๋าแต้มสะสมเรียบร้อยแล้ว!`);
+        await refreshPoints();
+      } else if (earnResult?.alreadyEarned) {
+        setQuizPointsNotice('ท่านเคยได้รับแต้มจากแบบทดสอบชุดนี้แล้ว (บันทึกผลคะแนนเรียบร้อย)');
+      }
 
       // Unlock badge if available
       if (activeQuiz.badge_id) {
@@ -277,11 +281,11 @@ function QuizGamificationContent() {
         }
       }
 
-      // If Level 4 (Grand Exam), grant certificate!
+      // If Level 4 (Grand Exam), grant certificate with real user name!
       if (activeQuiz.level === 'comprehensive') {
         const newCert: DhammaCertificate = {
           id: `cert-${Date.now()}`,
-          user_name: 'ผู้ศึกษาพระธรรม',
+          user_name: userName || 'ผู้ศึกษาพระธรรม',
           exam_title: 'การประมวลความรู้ธรรมศึกษาดิจิทัล',
           score: scorePercent,
           total_questions: activeQuiz.questions.length,
@@ -319,7 +323,7 @@ function QuizGamificationContent() {
                 <span className="text-sm">⚡</span>
                 <div>
                   <div className="text-[9px] text-white/90 uppercase font-bold tracking-wider">คะแนนสะสม</div>
-                  <div className="text-sm sm:text-base font-black text-amber-300 leading-tight">{userXP.toLocaleString()} แต้ม</div>
+                  <div className="text-sm sm:text-base font-black text-amber-300 leading-tight">{availablePoints.toLocaleString()} แต้ม</div>
                 </div>
               </div>
 
@@ -500,6 +504,13 @@ function QuizGamificationContent() {
                       <RotateCcw size={14} /> ทำแบบทดสอบอีกครั้ง
                     </button>
                   </div>
+
+                  {quizPointsNotice && (
+                    <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold">
+                      <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                      <span>{quizPointsNotice}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Question-by-Question Review with Explanations */}

@@ -350,7 +350,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
               </div>
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base text-slate-900">แบบทดสอบวัดความรู้ประจำเล่มนี้</h3>
-                <p className="text-xs text-slate-600 mt-0.5">มีทั้งหมด {customContent.questions.length} ข้อ • ผ่านเกณฑ์ 70% ได้รับ XP และบันทึกผลงานลงในโปรไฟล์</p>
+                <p className="text-xs text-slate-600 mt-0.5">มีทั้งหมด {customContent.questions.length} ข้อ • ผ่านเกณฑ์ 70% ได้รับแต้มสะสมและบันทึกผลงานลงในโปรไฟล์</p>
               </div>
             </div>
             <Link
@@ -392,7 +392,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                 <Award size={18} />
               </div>
               <h3 className="font-bold text-sm text-slate-900">ประเมินความรู้</h3>
-              <p className="text-xs text-slate-500 mt-1">ทดสอบความเข้าใจหลังการอ่านผ่านระบบ Quiz เพื่อสะสม XP และวุฒิบัตร</p>
+              <p className="text-xs text-slate-500 mt-1">ทดสอบความเข้าใจหลังการอ่านผ่านระบบ Quiz เพื่อสะสมแต้มและวุฒิบัตร</p>
             </div>
           </div>
         </div>

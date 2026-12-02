@@ -31,6 +31,7 @@ import {
   Info
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminSession } from '@/lib/useAdminAuth';
 import { 
   SurveyQuestion, 
   SurveyResponse, 
@@ -40,9 +41,9 @@ import {
 
 export default function AdminSurveysPage() {
   const { user } = useAuth();
+  const { isUnlocked, unlockWithPasscode } = useAdminSession();
 
   // Security gate
-  const [isUnlocked, setIsUnlocked] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState('');
   const [passcodeError, setPasscodeError] = useState(false);
 
@@ -65,20 +66,6 @@ export default function AdminSurveysPage() {
 
   // Status notification
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
-
-  // Auto unlock for admin
-  useEffect(() => {
-    if (user && (user.role === 'admin' || user.email === 'asaneebas4567@gmail.com' || user.email === 'thanavuddho.dhamma@gmail.com')) {
-      setIsUnlocked(true);
-      return;
-    }
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('thanavuddho_admin_session') || localStorage.getItem('thanavuddho_admin_session');
-      if (saved === 'active') {
-        setIsUnlocked(true);
-      }
-    }
-  }, [user]);
 
   const showStatus = (text: string, type: 'success' | 'error' = 'success') => {
     setStatusMsg({ text, type });
@@ -105,8 +92,10 @@ export default function AdminSurveysPage() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, [filterType]);
+    if (isUnlocked) {
+      fetchData();
+    }
+  }, [filterType, isUnlocked]);
 
   const handleAction = async (action: 'inject_authentic_sample' | 'inject_test_dataset' | 'clear_test_data') => {
     setIsLoading(true);
@@ -191,18 +180,14 @@ export default function AdminSurveysPage() {
           </div>
           <h2 className="text-xl font-bold text-slate-900 mb-2">ระบบจัดการแบบประเมินและสถิติ</h2>
           <p className="text-xs text-slate-500 mb-6">
-            เข้าถึงเฉพาะผู้ดูแลระบบ หรือกรอกรหัสผ่านเพื่อปลดล็อก (รหัส: <code className="text-sky-600 font-mono font-bold">admin69</code> หรือ <code className="text-sky-600 font-mono font-bold">69001</code>)
+            เข้าถึงเฉพาะผู้ดูแลระบบ กรุณากรอกรหัสผ่านผู้ดูแลระบบเพื่อปลดล็อก
           </p>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (['admin69', '69001', 'thanavuddho', 'thanavuddho2026'].includes(passcodeInput.trim())) {
-                setIsUnlocked(true);
+              const res = await unlockWithPasscode(passcodeInput);
+              if (res.success) {
                 setPasscodeError(false);
-                if (typeof window !== 'undefined') {
-                  sessionStorage.setItem('thanavuddho_admin_session', 'active');
-                  localStorage.setItem('thanavuddho_admin_session', 'active');
-                }
               } else {
                 setPasscodeError(true);
               }

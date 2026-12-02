@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAllPodcasts, savePodcasts } from '@/lib/serverPodcastStore';
 import { parseYouTubeUrl, formatDuration } from '@/lib/youtubeUtils';
+import { requireAdmin } from '@/lib/adminAuth';
 import { PodcastItem } from '@/types/podcast';
 
 export async function GET() {
@@ -13,6 +14,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { 
@@ -113,6 +116,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

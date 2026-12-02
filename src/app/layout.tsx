@@ -40,8 +40,53 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Thanavuddho Digital Library | หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ",
-  description: "รวบรวมองค์ความรู้และผลงานของ พระครูปลัดสุวัฒนโพธิคุณ (สมชาย ฐานวุฑฺโฒ) เพื่อการศึกษาและพัฒนาจิตใจ",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://thanavuddho-digital-library.vercel.app"),
+  title: {
+    default: "Thanavuddho Digital Library | หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ",
+    template: "%s | Thanavuddho Digital Library",
+  },
+  description:
+    "หอสมุดดิจิทัลเพื่อการศึกษา ค้นคว้า และพัฒนาจิตใจ รวบรวมหนังสือธรรมะฉบับลิขสิทธิ์ 3D Flipbook วิดีโอธรรมเทศนา พอดแคสต์ ข้อคิดธรรมะ 50+ เรื่อง และผู้ช่วย AI ธรรมะ โดย พระครูปลัดสุวัฒนโพธิคุณ (สมชาย ฐานวุฑฺโฒ)",
+  keywords: [
+    "Thanavuddho Digital Library",
+    "หอสมุดดิจิทัล",
+    "พระครูปลัดสุวัฒนโพธิคุณ",
+    "สมชาย ฐานวุฑโฒ",
+    "หนังสือธรรมะ",
+    "มงคลชีวิต 38 ประการ",
+    "พอดแคสต์ธรรมะ",
+    "ข้อคิดธรรมะ",
+  ],
+  icons: {
+    icon: [
+      { url: "/images/thanavuddho-logo.svg", type: "image/svg+xml" },
+      { url: "/images/logo.png", type: "image/png" },
+    ],
+    apple: "/images/logo.png",
+  },
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: "Thanavuddho Digital Library",
+    title: "Thanavuddho Digital Library | หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ",
+    description:
+      "คลังหนังสือธรรมะ 3D Flipbook วิดีโอไร้โฆษณา พอดแคสต์ และข้อคิดธรรมะเพื่อการพัฒนาจิตใจ เปิดให้บริการอ่านฟรีตลอด 24 ชั่วโมง",
+    images: [
+      {
+        url: "/images/logo-lockup.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Thanavuddho Digital Library — หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Thanavuddho Digital Library | หอสมุดดิจิทัล พระครูปลัดสุวัฒนโพธิคุณ",
+    description:
+      "คลังหนังสือธรรมะ 3D Flipbook วิดีโอ พอดแคสต์ และข้อคิดธรรมะเพื่อการพัฒนาจิตใจ",
+    images: ["/images/logo-lockup.jpg"],
+  },
 };
 
 export default function RootLayout({
@@ -51,14 +96,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="th" className={`${sarabun.variable} ${prompt.variable} ${kanit.variable} overflow-x-hidden scroll-smooth`}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400;1,500;1,600;1,700&family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400;1,500;1,600;1,700&family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body
         className="font-sans antialiased min-h-screen flex flex-col bg-white text-[#1E293B] overflow-x-hidden w-full"
       >

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getSupabase, SUPABASE_AUDIO_BUCKET } from '@/lib/supabaseClient';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const ALLOWED_MIME_TYPES = [
   'audio/mpeg',
@@ -16,6 +17,8 @@ const ALLOWED_MIME_TYPES = [
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;

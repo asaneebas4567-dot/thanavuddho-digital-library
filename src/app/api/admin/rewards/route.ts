@@ -8,8 +8,11 @@ import {
   RewardItem 
 } from '@/lib/learningPointsServer';
 import { getAllUsers } from '@/lib/serverUserStore';
+import { requireAdmin } from '@/lib/adminAuth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   const catalog = getRewardsCatalog();
   const redemptions = getAllRedemptions();
   const history = getAllPointsHistory().slice(0, 50); // Recent 50 transactions
@@ -34,6 +37,8 @@ export async function GET() {
 
 // Update or create reward item
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const item: RewardItem = body.item;
@@ -51,6 +56,8 @@ export async function POST(req: NextRequest) {
 
 // Update redemption status (e.g. approve, mark shipped with tracking number)
 export async function PATCH(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { redemptionId, status, trackingNumber } = body;

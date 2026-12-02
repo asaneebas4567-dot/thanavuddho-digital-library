@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getCustomBooks, saveCustomBooks, getAllCombinedBooks } from '@/lib/serverBookStore';
+import { requireAdmin } from '@/lib/adminAuth';
 import { Book } from '@/types';
 
 const DATA_DIR = path.join(process.cwd(), 'src', 'data');
@@ -43,6 +44,8 @@ export async function GET() {
 
 // POST: Add or Update a Book with direct PDF/Drive/Cover links
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { 
@@ -149,6 +152,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE: Remove a book from persistent storage
 export async function DELETE(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

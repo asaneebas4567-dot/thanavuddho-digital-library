@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { awardSurveyPoints, getSurveyAnalytics } from '@/lib/serverSurveyStore';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { responseId } = body;

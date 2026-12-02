@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { getCustomBooks, saveCustomBooks, normalizeText } from '@/lib/serverBookStore';
+import { requireAdmin } from '@/lib/adminAuth';
 import { Book } from '@/types';
 
 const DATA_DIR = path.join(process.cwd(), 'src', 'data');
@@ -164,6 +165,8 @@ export async function GET() {
 
 // POST: Batch Import or Upsert Google Drive Books
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { books, singleBook } = body;

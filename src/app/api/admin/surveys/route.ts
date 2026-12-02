@@ -7,8 +7,11 @@ import {
   injectTestEvaluationsDataset, 
   clearTestSurveyData 
 } from '@/lib/serverSurveyStore';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const url = new URL(req.url);
     const filter = (url.searchParams.get('filter') as 'all' | 'real_only' | 'test_only') || 'all';
@@ -31,6 +34,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { action } = body;

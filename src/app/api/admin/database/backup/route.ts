@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { dhamma as dhammaArticles, books as baseBooks } from '@/data/mockData';
 import { libraryVideos } from '@/data/videoData';
 import { INITIAL_PODCASTS } from '@/data/initialPodcasts';
+import { requireAdmin } from '@/lib/adminAuth';
 
 const DATA_DIR = path.join(process.cwd(), 'src', 'data');
 
@@ -24,7 +25,9 @@ function readPersistentFile<T>(filename: string, fallback: T): T {
   return fallback;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');

@@ -42,6 +42,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminSession } from '@/lib/useAdminAuth';
 import persistentBooks from '@/data/persistentBooks.json';
 import persistentUsers from '@/data/persistentUsers.json';
 import rewardsCatalog from '@/data/rewardsCatalog.json';
@@ -64,9 +65,9 @@ interface TableDefinition {
 
 export default function AdminDatabasePage() {
   const { user, isAuthenticated } = useAuth();
+  const { isUnlocked, unlockWithPasscode, lockSession } = useAdminSession();
   
   // Security Unlock State (Private Admin Only)
-  const [isUnlocked, setIsUnlocked] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState('');
   const [passcodeError, setPasscodeError] = useState(false);
 
@@ -144,41 +145,18 @@ export default function AdminDatabasePage() {
     window.URL.revokeObjectURL(url);
   };
 
-  // Sync unlock session
-  useEffect(() => {
-    if (user && (user.role === 'admin' || user.email === 'asaneebas4567@gmail.com' || user.email === 'thanavuddho.dhamma@gmail.com')) {
-      setIsUnlocked(true);
-      return;
-    }
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('thanavuddho_admin_session') || localStorage.getItem('thanavuddho_admin_session');
-      if (saved === 'active') {
-        setIsUnlocked(true);
-      }
-    }
-  }, [user]);
-
-  const handlePasscodeUnlock = (e: React.FormEvent) => {
+  const handlePasscodeUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = passcodeInput.trim();
-    if (clean === 'admin69' || clean === 'thanavuddho2026' || clean === '69001') {
-      setIsUnlocked(true);
+    const res = await unlockWithPasscode(passcodeInput);
+    if (res.success) {
       setPasscodeError(false);
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('thanavuddho_admin_session', 'active');
-        localStorage.setItem('thanavuddho_admin_session', 'active');
-      }
     } else {
       setPasscodeError(true);
     }
   };
 
-  const handleLockAdmin = () => {
-    setIsUnlocked(false);
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('thanavuddho_admin_session');
-      localStorage.removeItem('thanavuddho_admin_session');
-    }
+  const handleLockAdmin = async () => {
+    await lockSession();
   };
 
   // Convert persistent users to array with rich member data, points, and reading progress
@@ -737,7 +715,7 @@ export default function AdminDatabasePage() {
                 <KeyRound size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="password"
-                  placeholder="ป้อนรหัสแอดมิน เช่น admin69"
+                  placeholder="ป้อนรหัสผ่านผู้ดูแลระบบ"
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-mono font-bold"

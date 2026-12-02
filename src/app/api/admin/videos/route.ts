@@ -8,6 +8,7 @@ import {
   deleteUnansweredQuery
 } from '@/data/videoKnowledgeDatabase';
 import { VideoKnowledgeItem } from '@/types';
+import { requireAdmin } from '@/lib/adminAuth';
 
 function extractYouTubeId(url: string): string | null {
   if (!url) return null;
@@ -41,6 +42,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const action = body.action || 'add';

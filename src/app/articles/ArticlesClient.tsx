@@ -194,7 +194,7 @@ export default function ArticlesClient({ initialArticles }: ArticlesClientProps)
             <div>
               <h3 className="text-lg font-black leading-tight">อ่านจบแล้ว มาประลองปัญญากัน!</h3>
               <p className="text-xs text-amber-100 mt-1">
-                ทำแบบทดสอบธรรมะ สะสมคะแนน XP เลเวลอัป และปลดล็อกเหรียญตราเกียรติยศ
+                ทำแบบทดสอบธรรมะ สะสมแต้มคะแนน เลเวลอัป และปลดล็อกเหรียญตราเกียรติยศ
               </p>
             </div>
           </div>

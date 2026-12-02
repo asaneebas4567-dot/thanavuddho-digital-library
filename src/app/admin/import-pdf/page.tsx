@@ -22,6 +22,7 @@ import {
 import { extractPdfCover } from '@/lib/pdfCoverExtractor';
 import { categories } from '@/lib/mock-data';
 import { useAuth } from '@/context/AuthContext';
+import { useAdminSession } from '@/lib/useAdminAuth';
 
 interface ImportQueueItem {
   id: string;
@@ -46,52 +47,22 @@ interface ImportQueueItem {
 
 export default function ImportPdfPage() {
   const { user } = useAuth();
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const { isUnlocked, unlockWithPasscode } = useAdminSession();
   const [passkeyInput, setPasskeyInput] = useState('');
   const [passkeyError, setPasskeyError] = useState('');
-
-  // Auto-unlock for logged-in admin
-  useEffect(() => {
-    if (user && (user.role === 'admin' || user.email === 'asaneebas4567@gmail.com' || user.email === 'thanavuddho.dhamma@gmail.com')) {
-      setIsUnlocked(true);
-      return;
-    }
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('thanavuddho_admin_session') || localStorage.getItem('thanavuddho_admin_session');
-      if (saved === 'active') {
-        setIsUnlocked(true);
-      }
-    }
-  }, [user]);
 
   const [queue, setQueue] = useState<ImportQueueItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmittingAll, setIsSubmittingAll] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleUnlock = (e?: React.FormEvent) => {
+  const handleUnlock = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const clean = (passkeyInput || '').trim().toLowerCase();
-    const validKeys = [
-      'thanavuddho-admin-2568', 
-      'admin2568', 
-      'admin69', 
-      'admin',
-      'thanavuddho', 
-      'thanavuddho2026', 
-      '69001',
-      '1234'
-    ];
-
-    if (!clean || validKeys.includes(clean)) {
-      setIsUnlocked(true);
+    const res = await unlockWithPasscode(passkeyInput);
+    if (res.success) {
       setPasskeyError('');
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('thanavuddho_admin_session', 'active');
-        localStorage.setItem('thanavuddho_admin_session', 'active');
-      }
     } else {
-      setPasskeyError('รหัสผ่านไม่ถูกต้อง (สามารถคลิกปุ่มปลดล็อกทันทีด้านล่างได้เลยครับ)');
+      setPasskeyError(res.message || 'รหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
     }
   };
 
@@ -286,18 +257,6 @@ export default function ImportPdfPage() {
               className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold text-sm shadow-md transition-all active:scale-98 cursor-pointer"
             >
               ปลดล็อกระบบ (สำหรับแอดมิน)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsUnlocked(true);
-                setPasskeyError('');
-              }}
-              className="w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-extrabold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Sparkles size={14} className="text-amber-600" />
-              <span>คลิกเพื่อปลดล็อกทันที (Quick Admin Bypass)</span>
             </button>
 
             <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
