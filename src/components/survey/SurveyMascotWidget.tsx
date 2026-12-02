@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { 
   Sparkles, 
   Coins, 
@@ -279,8 +280,10 @@ export default function SurveyMascotWidget() {
         setIsClaimed(true);
         // Play rewarding chime
         playRewardChime();
-        // Update client auth points balance
-        await updateUserPoints(200);
+        // Server (/api/survey/claim) already credited +200 points; trigger authoritative sync instead of double-adding
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('dhamma_points_updated'));
+        }
         // Trigger Lazada-style surprise celebration popup!
         setCelebrationData({
           points: 200,
@@ -301,6 +304,19 @@ export default function SurveyMascotWidget() {
     }
   };
 
+  const pathname = usePathname();
+  const isDistractionFreePage =
+    pathname.startsWith('/reader') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/books/') ||
+    pathname.startsWith('/articles/') ||
+    pathname.startsWith('/quiz') ||
+    pathname.startsWith('/login');
+
+  if (isDistractionFreePage) {
+    return null;
+  }
+
   return (
     <>
       {/* ------------------------------------------------------------- */}
@@ -317,14 +333,15 @@ export default function SurveyMascotWidget() {
           /* Minimized Badge Tab - Auto-collapsed on scroll so it never obstructs reading */
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#073B65] via-[#084c82] to-[#079FE8] text-white py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-r-2xl shadow-xl border-y border-r border-[#D9A441]/80 hover:pl-4 transition-all duration-300 cursor-pointer group active:scale-95"
+            className="flex items-center gap-1 sm:gap-1.5 bg-gradient-to-r from-[#073B65] via-[#084c82] to-[#079FE8] text-white py-1.5 sm:py-2 px-2 sm:px-3 rounded-r-2xl shadow-xl border-y border-r border-[#D9A441]/80 hover:pl-4 transition-all duration-300 cursor-pointer group active:scale-95"
             title="เปิดตัวช่วยแบบประเมิน รับ 200 แต้ม"
           >
             <div className="w-5 h-5 rounded-full bg-[#D9A441] flex items-center justify-center text-[#78350F] font-black text-[10px] shadow-sm group-hover:scale-110 transition-transform">
               🪙
             </div>
             <span className="text-[11px] sm:text-xs font-black tracking-tight whitespace-nowrap">
-              ประเมิน +200 แต้ม
+              <span className="sm:hidden">+200</span>
+              <span className="hidden sm:inline">ประเมิน +200 แต้ม</span>
             </span>
           </button>
         ) : (
