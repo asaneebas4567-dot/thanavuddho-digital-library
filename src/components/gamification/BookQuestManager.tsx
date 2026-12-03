@@ -34,6 +34,7 @@ import {
   QUEST_BOOKS_CATALOG 
 } from '@/data/bookEasterEggQuests';
 import { useLearningPoints } from '@/lib/useLearningPoints';
+import { useAuth } from '@/context/AuthContext';
 import { 
   calculateChapterRequiredDwellTime, 
   ChapterDwellCalculation,
@@ -171,8 +172,10 @@ export default function BookQuestManager({
     return () => { isMounted = false; };
   }, [bookId]);
 
-  // 2. LocalStorage Persistence State
+  // 2. LocalStorage + Server Persistence State (Strictly Scoped per Logged-In User ID)
+  const { user } = useAuth();
   const { recordEarn } = useLearningPoints();
+  const userScope = user?.email ? user.email.trim().toLowerCase() : 'guest';
   const [completedQuestIds, setCompletedQuestIds] = useState<string[]>([]);
   const [readChapterIds, setReadChapterIds] = useState<string[]>([]);
   const [chapterToast, setChapterToast] = useState<{
@@ -237,38 +240,57 @@ export default function BookQuestManager({
   // Ref to prevent spamming audio on repeated flips
   const lastChimePageRef = useRef<number | null>(null);
 
-  // Load persistence from LocalStorage
+  // Load persistence strictly scoped to the logged-in user + sync server-locked completed quests
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let isMounted = true;
     try {
-      const savedCompleted = localStorage.getItem(`dhamma_quests_${bookId}`);
-      if (savedCompleted) {
-        setCompletedQuestIds(JSON.parse(savedCompleted));
-      }
-      const savedAttempts = localStorage.getItem(`dhamma_attempts_${bookId}`);
-      if (savedAttempts) {
-        setAttempts(JSON.parse(savedAttempts));
-      }
-      const savedDiscovered = localStorage.getItem(`dhamma_discovered_${bookId}`);
-      if (savedDiscovered) {
-        setDiscoveredQuestIds(JSON.parse(savedDiscovered));
-      }
-      const savedReadChapters = localStorage.getItem(`dhamma_read_chapters_${bookId}`);
-      if (savedReadChapters) {
-        setReadChapterIds(JSON.parse(savedReadChapters));
-      }
+      const savedCompleted = localStorage.getItem(`dhamma_quests_${userScope}_${bookId}`);
+      const parsedLocalCompleted: string[] = savedCompleted ? JSON.parse(savedCompleted) : [];
+      setCompletedQuestIds(parsedLocalCompleted);
+
+      const savedAttempts = localStorage.getItem(`dhamma_attempts_${userScope}_${bookId}`);
+      setAttempts(savedAttempts ? JSON.parse(savedAttempts) : {});
+
+      const savedDiscovered = localStorage.getItem(`dhamma_discovered_${userScope}_${bookId}`);
+      setDiscoveredQuestIds(savedDiscovered ? JSON.parse(savedDiscovered) : []);
+
+      const savedReadChapters = localStorage.getItem(`dhamma_read_chapters_${userScope}_${bookId}`);
+      setReadChapterIds(savedReadChapters ? JSON.parse(savedReadChapters) : []);
+
       const savedSound = localStorage.getItem('dhamma_sound_enabled');
       if (savedSound !== null) {
         setSoundEnabled(savedSound === 'true');
       }
-      const savedDwell = localStorage.getItem(`dhamma_chapter_dwell_${bookId}`);
-      if (savedDwell) {
-        setChapterDwellSeconds(JSON.parse(savedDwell));
-      }
+      const savedDwell = localStorage.getItem(`dhamma_chapter_dwell_${userScope}_${bookId}`);
+      setChapterDwellSeconds(savedDwell ? JSON.parse(savedDwell) : {});
     } catch {
       // ignore JSON parse error
     }
-  }, [bookId]);
+
+    // Sync locked quests from server history for logged-in user (prevents retaking across devices/sessions)
+    if (user?.email) {
+      fetch(`/api/points?email=${encodeURIComponent(user.email)}`, { cache: 'no-store' })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (!isMounted || !data?.success || !Array.isArray(data.completedQuizIds)) return;
+          if (data.completedQuizIds.length > 0) {
+            setCompletedQuestIds(prev => {
+              const merged = Array.from(new Set([...prev, ...data.completedQuizIds]));
+              try {
+                localStorage.setItem(`dhamma_quests_${userScope}_${bookId}`, JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [bookId, userScope, user?.email]);
 
   // Detect quest at current page from merged list
   const pageQuest = useMemo(() => {
@@ -290,7 +312,7 @@ export default function BookQuestManager({
         setDiscoveredQuestIds(prev => {
           if (!prev.includes(pageQuest.id)) {
             const next = [...prev, pageQuest.id];
-            localStorage.setItem(`dhamma_discovered_${bookId}`, JSON.stringify(next));
+            localStorage.setItem(`dhamma_discovered_${userScope}_${bookId}`, JSON.stringify(next));
             return next;
           }
           return prev;
@@ -348,7 +370,7 @@ export default function BookQuestManager({
         const updatedReads = [...readChapterIds, endingChapter.id];
         setReadChapterIds(updatedReads);
         if (typeof window !== 'undefined') {
-          localStorage.setItem(`dhamma_read_chapters_${bookId}`, JSON.stringify(updatedReads));
+          localStorage.setItem(`dhamma_read_chapters_${userScope}_${bookId}`, JSON.stringify(updatedReads));
         }
 
         recordEarn({
@@ -396,15 +418,22 @@ export default function BookQuestManager({
     setIsMandatoryCheckpoint(isCheckpoint);
     setCurrentQuestionIndex(0);
     const prevAttempt = attempts[quest.id];
-    if (prevAttempt && completedQuestIds.includes(quest.id)) {
-      // Already completed in the past: lock in previously chosen answer & show final result
-      setSelectedOption(prevAttempt.selectedOption);
-      setMultiAnswers(prevAttempt.selectedAnswers || { 0: prevAttempt.selectedOption });
+    const isAlreadyDone = completedQuestIds.includes(quest.id);
+    if (isAlreadyDone) {
+      // Already submitted in the past for this account: permanently locked — review only, no retries!
+      if (prevAttempt) {
+        setSelectedOption(prevAttempt.selectedOption);
+        setMultiAnswers(prevAttempt.selectedAnswers || { 0: prevAttempt.selectedOption });
+        setIsAnswerCorrect(prevAttempt.isCorrect);
+      } else {
+        setSelectedOption(null);
+        setMultiAnswers({});
+        setIsAnswerCorrect(true);
+      }
       setQuizSubmitted(true);
-      setIsAnswerCorrect(prevAttempt.isCorrect);
       setShowRewardCelebration(false);
     } else {
-      // Fresh attempt or active checkpoint (allows answering and retrying until passed!)
+      // Fresh one-shot attempt
       setSelectedOption(null);
       setMultiAnswers({});
       setQuizSubmitted(false);
@@ -437,8 +466,8 @@ export default function BookQuestManager({
   };
 
   const handleSelectOption = (idx: number) => {
-    // If already completed in the past, lock selection
-    if (activeQuest && completedQuestIds.includes(activeQuest.id)) return;
+    // Strictly lock selection once submitted or previously completed by this account
+    if (quizSubmitted || (activeQuest && completedQuestIds.includes(activeQuest.id))) return;
     setMultiAnswers(prev => ({
       ...prev,
       [currentQuestionIndex]: idx
@@ -449,7 +478,7 @@ export default function BookQuestManager({
 
   const handleSubmitQuiz = () => {
     if (!activeQuest || currentQuestions.length === 0) return;
-    if (completedQuestIds.includes(activeQuest.id)) return;
+    if (quizSubmitted || completedQuestIds.includes(activeQuest.id)) return;
 
     // Check all questions answered
     const answeredCount = Object.keys(multiAnswers).length;
@@ -462,24 +491,21 @@ export default function BookQuestManager({
       }
     });
 
-    const passingScore = currentQuestions.length > 1 
-      ? Math.ceil(currentQuestions.length * 0.6) 
-      : 1;
-    const isCorrect = correctCount >= passingScore;
-    
-    // Standard: Multi-question chapter quizzes award 500 points per correct answer!
-    // Single chapter sub-quests award standard 200 points.
-    const pointsEarned = isCorrect 
-      ? (currentQuestions.length > 1 ? correctCount * 500 : (activeQuest.loot?.points || 200))
-      : 0;
+    // ONE-SHOT FAIR SCORING: Award exact points strictly for every correct answer, settle & lock immediately!
+    const totalPoolPoints = activeQuest.loot?.points || (currentQuestions.length > 1 ? currentQuestions.length * 500 : 200);
+    const pointsPerQuestion = currentQuestions.length > 1
+      ? Math.round(totalPoolPoints / currentQuestions.length)
+      : totalPoolPoints;
+    const pointsEarned = correctCount * pointsPerQuestion;
+    const hasAnyCorrect = correctCount > 0;
 
-    // Record attempt
+    // Record final one-shot attempt (cannot be retaken)
     const newAttempt: QuestAttemptRecord = {
       selectedOption: multiAnswers[0] ?? 0,
       selectedAnswers: multiAnswers,
       correctCount,
       totalQuestions: currentQuestions.length,
-      isCorrect,
+      isCorrect: hasAnyCorrect,
       pointsEarned,
       attemptedAt: new Date().toISOString()
     };
@@ -490,14 +516,23 @@ export default function BookQuestManager({
     };
     setAttempts(nextAttempts);
 
+    // Immediately lock quest as finalized for this account (0..N correct — strictly one attempt, no retries)
+    const nextCompleted = completedQuestIds.includes(activeQuest.id)
+      ? completedQuestIds
+      : [...completedQuestIds, activeQuest.id];
+    setCompletedQuestIds(nextCompleted);
+
     if (typeof window !== 'undefined') {
-      localStorage.setItem(`dhamma_attempts_${bookId}`, JSON.stringify(nextAttempts));
+      try {
+        localStorage.setItem(`dhamma_attempts_${userScope}_${bookId}`, JSON.stringify(nextAttempts));
+        localStorage.setItem(`dhamma_quests_${userScope}_${bookId}`, JSON.stringify(nextCompleted));
+      } catch {}
     }
 
     setQuizSubmitted(true);
-    setIsAnswerCorrect(isCorrect);
+    setIsAnswerCorrect(hasAnyCorrect);
 
-    if (isCorrect) {
+    if (pointsEarned > 0) {
       if (activeQuest.isLegendary) {
         playWebAudioSound('legendary', soundEnabled);
       } else {
@@ -505,34 +540,21 @@ export default function BookQuestManager({
       }
       setShowRewardCelebration(true);
       triggerFlyingCoins({ count: 16, sound: soundEnabled });
-
-      // Save to completed quests if not already
-      if (!completedQuestIds.includes(activeQuest.id)) {
-        const nextCompleted = [...completedQuestIds, activeQuest.id];
-        setCompletedQuestIds(nextCompleted);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`dhamma_quests_${bookId}`, JSON.stringify(nextCompleted));
-
-          // Record real quiz points strictly to authenticated member's server account & sync balance
-          recordEarn({
-            type: 'quiz_chapter',
-            sourceId: activeQuest.id,
-            chapterTitle: activeQuest.title,
-            customPoints: pointsEarned,
-            customDetail: currentQuestions.length > 1
-              ? `ผ่านเควสท์ท้ายบท ตอบถูก ${correctCount}/${currentQuestions.length} ข้อ (+${pointsEarned} P)`
-              : `ผ่านเควสท์ย่อยประจำบท (+${pointsEarned} P)`
-          });
-        }
-      }
-
-      // Unlock all 3 steps for legendary quest
-      if (activeQuest.objectiveSteps) {
-        setCompletedSteps(activeQuest.objectiveSteps.map(s => s.stepNumber));
-      }
     } else {
-      // Incorrect answer: play alert sound and allow retry
       playWebAudioSound('error', soundEnabled);
+    }
+
+    // Settle exact score on server & permanently lock this quest ID for the logged-in user
+    recordEarn({
+      type: 'quiz_chapter',
+      sourceId: activeQuest.id,
+      chapterTitle: activeQuest.title,
+      customPoints: pointsEarned,
+      customDetail: `ตัดยอดคะแนนเควสท์ ตอบถูก ${correctCount}/${currentQuestions.length} ข้อ (+${pointsEarned} P)`
+    });
+
+    if (activeQuest.objectiveSteps) {
+      setCompletedSteps(activeQuest.objectiveSteps.map(s => s.stepNumber));
     }
   };
 
@@ -632,9 +654,9 @@ export default function BookQuestManager({
                     <span>{isMandatoryCheckpoint ? '🎬 ด่านเควสท์คั่นจังหวะการอ่าน' : (activeQuest.categoryTag || 'ภารกิจทดสอบปัญญาธรรม')}</span>
                   </span>
                   {!completedQuestIds.includes(activeQuest.id) && (
-                    <span className="text-[11px] font-black text-rose-950 bg-rose-100 border border-rose-300 px-2.5 py-0.5 rounded-full animate-pulse flex items-center gap-1">
+                    <span className="text-[11px] font-black text-rose-950 bg-rose-100 border border-rose-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                       <span>🔒</span>
-                      <span>ตอบคำถามให้ถูกต้องเพื่ออ่านต่อ</span>
+                      <span>ตอบได้ 1 ครั้ง • ตัดยอดคะแนนทันที</span>
                     </span>
                   )}
                   {activeQuest.isLegendary && (
@@ -767,7 +789,7 @@ export default function BookQuestManager({
                       if (quizSubmitted) {
                         if (oIdx === activeQuestionItem.correctIndex) {
                           optionStyle = 'bg-emerald-50 border-2 border-emerald-500 text-emerald-950 font-semibold ring-2 ring-emerald-400/40 shadow-xs';
-                        } else if (isSelected && !isAnswerCorrect) {
+                        } else if (isSelected && oIdx !== activeQuestionItem.correctIndex) {
                           optionStyle = 'bg-rose-50 border-2 border-rose-500 text-rose-950 font-semibold';
                         } else {
                           optionStyle = 'bg-slate-50 border border-slate-200 text-slate-400 opacity-60';
@@ -781,9 +803,9 @@ export default function BookQuestManager({
                           key={oIdx}
                           type="button"
                           onClick={() => handleSelectOption(oIdx)}
-                          disabled={quizSubmitted && !!isAnswerCorrect}
+                          disabled={quizSubmitted || completedQuestIds.includes(activeQuest.id)}
                           className={`w-full h-full text-left p-4 sm:p-4.5 lg:p-5 rounded-2xl text-sm sm:text-base lg:text-[17px] font-normal sm:font-medium leading-relaxed transition-all duration-200 flex items-center justify-between gap-3.5 ${
-                            quizSubmitted && !!isAnswerCorrect ? 'cursor-not-allowed' : 'cursor-pointer active:scale-99'
+                            quizSubmitted || completedQuestIds.includes(activeQuest.id) ? 'cursor-not-allowed' : 'cursor-pointer active:scale-99'
                           } ${optionStyle}`}
                         >
                           <span className="flex-1">{opt}</span>
@@ -829,7 +851,7 @@ export default function BookQuestManager({
                     </div>
                   )}
 
-                  {/* Submit Area: Prominent & Clean */}
+                  {/* Submit Area: One-Shot Finalized Settlement (No Retries) */}
                   <div className="pt-2">
                     {!quizSubmitted ? (
                       <button
@@ -842,93 +864,70 @@ export default function BookQuestManager({
                         <span>
                           {Object.keys(multiAnswers).length < currentQuestions.length
                             ? `กรุณาเลือกคำตอบให้ครบ (${Object.keys(multiAnswers).length}/${currentQuestions.length} ข้อ)`
-                            : `ยืนยันส่งคำตอบ (+${activeQuest.loot.points} แต้ม)`}
+                            : `ยืนยันส่งคำตอบและตัดยอดคะแนน (สูงสุด +${activeQuest.loot.points} แต้ม)`}
                         </span>
                       </button>
-                    ) : isAnswerCorrect ? (
+                    ) : (
                       <div className="space-y-3">
-                        <div className="w-full py-3.5 px-4 rounded-2xl bg-emerald-100 border-2 border-emerald-500 text-emerald-900 font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs">
-                          <CheckCircle2 size={18} className="text-emerald-700" />
-                          <span>ผ่านด่านเควสท์สำเร็จแล้ว! (+{activeQuest.loot.points} แต้ม)</span>
+                        <div className={`w-full py-3.5 px-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-xs text-center ${
+                          (attempts[activeQuest.id]?.pointsEarned ?? 0) > 0
+                            ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
+                            : 'bg-slate-100 border-slate-300 text-slate-800'
+                        }`}>
+                          <CheckCircle2 size={18} className={(attempts[activeQuest.id]?.pointsEarned ?? 0) > 0 ? 'text-emerald-700 shrink-0' : 'text-slate-600 shrink-0'} />
+                          <span>
+                            {attempts[activeQuest.id]
+                              ? `ตัดยอดคะแนนเรียบร้อย! ตอบถูก ${attempts[activeQuest.id].correctCount ?? 0}/${attempts[activeQuest.id].totalQuestions ?? currentQuestions.length} ข้อ • ได้รับ +${(attempts[activeQuest.id].pointsEarned ?? 0).toLocaleString()} แต้ม`
+                              : 'เควสท์นี้บันทึกคะแนนและล็อกเรียบร้อยแล้ว (ทำได้ 1 ครั้งต่อบัญชี)'}
+                          </span>
                         </div>
 
-                        {/* Direct Proceed Button to Continue Reading */}
+                        {/* Direct Proceed Button to Continue Reading — NO Retry Button */}
                         <button
                           type="button"
                           onClick={() => {
                             closeQuestModal(true);
                             playWebAudioSound('click', soundEnabled);
                           }}
-                          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm sm:text-base shadow-xl hover:shadow-2xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 animate-pulse"
+                          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm sm:text-base shadow-xl hover:shadow-2xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
                         >
                           <CheckCircle2 size={20} />
-                          <span>✨ ยอดเยี่ยมมาก! แตะเพื่ออ่านเนื้อหาตอนต่อไป ➔</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="w-full py-3.5 px-4 rounded-2xl bg-rose-100 border-2 border-rose-400 text-rose-900 font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs">
-                          <X size={18} className="text-rose-700" />
-                          <span>
-                            ตอบถูก {attempts[activeQuest.id]?.correctCount ?? 0}/{currentQuestions.length} ข้อ — ยังไม่ผ่านด่าน
-                          </span>
-                        </div>
-
-                        {/* Retry Button to re-attempt until correct */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuizSubmitted(false);
-                            setIsAnswerCorrect(null);
-                            setMultiAnswers({});
-                            setSelectedOption(null);
-                            playWebAudioSound('click', soundEnabled);
-                          }}
-                          className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-sm sm:text-base shadow-lg hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
-                        >
-                          <span>🔄 ลองตอบใหม่อีกครั้งเพื่อผ่านด่านเควสท์</span>
+                          <span>✨ บันทึกผลเรียบร้อย แตะเพื่ออ่านเนื้อหาตอนต่อไป ➔</span>
                         </button>
                       </div>
                     )}
                   </div>
 
-                  {/* Feedback & Explanation Box */}
+                  {/* Feedback & Explanation Box (Read-Only Review) */}
                   {quizSubmitted && (
                     <div className={`p-5 rounded-2xl border text-xs sm:text-sm leading-relaxed animate-in fade-in duration-300 shadow-xs ${
-                      isAnswerCorrect 
+                      multiAnswers[currentQuestionIndex] === activeQuestionItem?.correctIndex
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                        : 'bg-rose-50 border-rose-300 text-rose-950'
+                        : 'bg-amber-50/70 border-amber-300 text-slate-900'
                     }`}>
-                      {isAnswerCorrect ? (
-                        <div className="space-y-2">
-                          <div className="font-bold text-base flex items-center gap-2 text-emerald-800">
-                            <Award size={18} />
-                            <span>ถูกต้องยอดเยี่ยม! ปลดล็อกปัญญาธรรม</span>
-                          </div>
-                          <p className="text-sm sm:text-base text-emerald-900 leading-relaxed font-normal">
-                            {activeQuestionItem?.explanation || activeQuest.explanation}
-                          </p>
-                          <div className="pt-2 flex items-center gap-2 text-xs font-semibold text-emerald-800">
-                            <Check size={14} />
-                            <span>ได้รับเหรียญตรา: {activeQuest.loot.badgeIcon} {activeQuest.loot.badgeName} (+{activeQuest.loot.points} แต้ม)</span>
-                          </div>
+                      <div className="space-y-2">
+                        <div className={`font-bold text-base flex items-center gap-2 ${
+                          multiAnswers[currentQuestionIndex] === activeQuestionItem?.correctIndex ? 'text-emerald-800' : 'text-amber-900'
+                        }`}>
+                          {multiAnswers[currentQuestionIndex] === activeQuestionItem?.correctIndex ? (
+                            <>
+                              <Award size={18} />
+                              <span>ข้อนี้ตอบถูกต้อง!</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle size={18} />
+                              <span>เฉลยและคำอธิบายหลักธรรม</span>
+                            </>
+                          )}
                         </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="font-bold text-base text-rose-800 flex items-center gap-2">
-                            <AlertCircle size={18} />
-                            <span>คำแนะนำธรรมะเพื่อช่วยทบทวนความเข้าใจ</span>
-                          </div>
-                          <div className="pt-1 border-t border-rose-200 text-slate-800">
-                            <p className="text-sm sm:text-base leading-relaxed text-slate-700 font-normal">
-                              {activeQuestionItem?.explanation || activeQuest.explanation}
-                            </p>
-                            <p className="text-xs text-amber-800 font-semibold pt-1.5">
-                              💡 อ่านคำอธิบายด้านบน แล้วกดปุ่ม &quot;ลองตอบใหม่อีกครั้ง&quot; เพื่อเลือกคำตอบที่ถูกต้องแล้วไปต่อ
-                            </p>
-                          </div>
-                        </div>
-                      )}
+                        <p className="text-sm sm:text-base text-slate-700 leading-relaxed font-normal">
+                          {activeQuestionItem?.explanation || activeQuest.explanation}
+                        </p>
+                        <p className="text-xs text-slate-500 font-semibold pt-1 border-t border-slate-200/70">
+                          🔒 เควสท์นี้ตัดยอดและบันทึกคะแนนเข้าบัญชีเรียบร้อยแล้ว (จำกัดสิทธิ์ทำได้ 1 ครั้งต่อบัญชี — สามารถกดสลับข้อ 1–{currentQuestions.length} เพื่ออ่านเฉลยได้)
+                        </p>
+                      </div>
                     </div>
                   )}
               </div>

@@ -50,7 +50,15 @@ export async function GET(req: NextRequest) {
   };
 
   const daily = getUserDailyActivity(email);
-  const history = getUserPointsHistory(email).slice(0, 20); // Top 20 recent
+  const fullUserHistory = getUserPointsHistory(email);
+  const history = fullUserHistory.slice(0, 20); // Top 20 recent
+  const completedQuizIds = Array.from(
+    new Set(
+      fullUserHistory
+        .filter((h) => h.type === 'quiz_chapter' && h.sourceId)
+        .map((h) => h.sourceId as string)
+    )
+  );
   const videoProgress = getUserMediaProgress(email, 'video');
   const audioProgress = getUserMediaProgress(email, 'audio');
 
@@ -71,6 +79,7 @@ export async function GET(req: NextRequest) {
       isDailyCapReached: (daily.dailyLearningPoints || 0) >= 100
     },
     recentHistory: history,
+    completedQuizIds,
     videoProgress,
     audioProgress
   });

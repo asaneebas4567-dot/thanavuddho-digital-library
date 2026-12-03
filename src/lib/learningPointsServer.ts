@@ -467,14 +467,16 @@ export function processEarnPoints(params: EarnEventParams): EarnEventResult {
         message: 'ท่านเคยได้รับคะแนนจากแบบทดสอบนี้แล้ว'
       };
     }
-    // Standard: Chapter multi-question quizzes award 500 points per question (e.g. 5 questions = 2,500 P)
-    // Chapter sub-quests award standard 200 points
+    // Standard: Chapter multi-question quizzes award partial points per correct answer (e.g. 500 P/question, 0..2,500 P)
+    // Single chapter sub-quests award standard 200 points when correct, 0 when wrong (one-shot lock).
     const isMongkol = quizKey.includes('mongkol');
-    pointsToAward = params.customPoints || (isMongkol ? 2500 : 200);
-    transactionTitle = `ผ่านเควสต์/แบบทดสอบ: ${params.chapterTitle || 'เควสต์ธรรมะ'}`;
+    pointsToAward = typeof params.customPoints === 'number'
+      ? Math.max(0, Math.round(params.customPoints))
+      : (isMongkol ? 2500 : 200);
+    transactionTitle = `สรุปผลเควสต์/แบบทดสอบ: ${params.chapterTitle || 'เควสต์ธรรมะ'}`;
     transactionDetail = params.customDetail || (isMongkol 
-      ? `ผ่านเควสต์มงคลชีวิต 38 ประการ (+${pointsToAward} P)` 
-      : `สำเร็จเควสต์ตามบทเรียน (+${pointsToAward} P)`);
+      ? `บันทึกผลเควสต์มงคลชีวิต 38 ประการ (+${pointsToAward} P)` 
+      : `บันทึกผลเควสต์ตามบทเรียน (+${pointsToAward} P)`);
 
     if (!daily.quizzesCompleted.includes(quizKey)) {
       daily.quizzesCompleted.push(quizKey);
@@ -621,8 +623,9 @@ export function processEarnPoints(params: EarnEventParams): EarnEventResult {
     }
   }
 
-  // If points were earned, record transaction & update user
-  if (pointsToAward > 0) {
+  // Record transaction if points were earned OR if it is a one-shot chapter quiz lock (even 0 P)
+  const shouldLockQuizAttempt = params.type === 'quiz_chapter';
+  if (pointsToAward > 0 || shouldLockQuizAttempt) {
     const newTransaction: PointTransaction = {
       id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       userId: user.id,
@@ -638,11 +641,13 @@ export function processEarnPoints(params: EarnEventParams): EarnEventResult {
     allHistory.unshift(newTransaction);
     saveAllPointsHistory(allHistory);
 
-    updateUserLoansAndPoints(emailLower, user.loans || [], pointsToAward);
-    daily.pointsEarnedToday = (daily.pointsEarnedToday || 0) + pointsToAward;
+    if (pointsToAward > 0) {
+      updateUserLoansAndPoints(emailLower, user.loans || [], pointsToAward);
+      daily.pointsEarnedToday = (daily.pointsEarnedToday || 0) + pointsToAward;
 
-    if (isDailyLearningActivity) {
-      daily.dailyLearningPoints = (daily.dailyLearningPoints || 0) + pointsToAward;
+      if (isDailyLearningActivity) {
+        daily.dailyLearningPoints = (daily.dailyLearningPoints || 0) + pointsToAward;
+      }
     }
   }
 
