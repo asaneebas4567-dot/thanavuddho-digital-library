@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { upsertGoogleUser, getUserByEmail, getAllUsers } from '@/lib/serverUserStore';
+import { upsertGoogleUser, getUserByEmail, getAllUsers, hydrateUserIntoMemory } from '@/lib/serverUserStore';
 import { grantWelcomeBonusServer } from '@/lib/learningPointsServer';
 import { GoogleJwtPayload } from '@/types/auth';
+import {
+  isCloudDbEnabled,
+  cloudGetUserByEmail,
+  cloudUpsertUser,
+  cloudInsertPointTransaction,
+} from '@/lib/supabaseDb';
 
 function parseJwt(token: string): GoogleJwtPayload | null {
   try {
@@ -25,7 +31,7 @@ function parseJwt(token: string): GoogleJwtPayload | null {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { credential, clientId } = body;
+    const { credential } = body;
 
     if (!credential) {
       return NextResponse.json(
@@ -53,8 +59,18 @@ export async function POST(req: NextRequest) {
     }
 
     const emailKey = payload.email.toLowerCase();
+
+    // Hydrate existing user from Supabase Cloud PostgreSQL before checking first-time status
+    let cloudUser = null;
+    if (isCloudDbEnabled()) {
+      cloudUser = await cloudGetUserByEmail(emailKey);
+      if (cloudUser) {
+        hydrateUserIntoMemory(cloudUser);
+      }
+    }
+
     const existingUsers = getAllUsers();
-    const isFirstTimeUser = !existingUsers[emailKey];
+    const isFirstTimeUser = !cloudUser && !existingUsers[emailKey];
 
     // Upsert into persistent server store
     let userSession = upsertGoogleUser(payload);
@@ -70,11 +86,30 @@ export async function POST(req: NextRequest) {
       };
     }
 
+    // Persist Google user session & optional welcome bonus to Supabase Cloud PostgreSQL
+    if (isCloudDbEnabled()) {
+      await cloudUpsertUser(userSession);
+      if (isFirstTimeUser && welcomeBonusInfo?.points > 0) {
+        await cloudInsertPointTransaction({
+          id: `tx_welcome_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          userId: userSession.id,
+          userEmail: emailKey,
+          type: 'welcome_bonus',
+          points: welcomeBonusInfo.points,
+          title: 'ต้อนรับสมาชิกใหม่หอสมุดดิจิทัล',
+          detail: 'ได้รับคะแนนต้อนรับสมาชิกใหม่ +500 แต้ม',
+          sourceId: 'welcome_bonus',
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: 'เข้าสู่ระบบด้วย Google สำเร็จเรียบร้อย',
       user: userSession,
       welcomeBonus: welcomeBonusInfo,
+      cloudDbConnected: isCloudDbEnabled(),
     });
   } catch (error: any) {
     console.error('Google Auth Verify Error:', error);

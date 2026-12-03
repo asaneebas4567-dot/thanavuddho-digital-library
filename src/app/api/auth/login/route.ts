@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateMember } from '@/lib/serverUserStore';
+import { authenticateMember, hydrateUserIntoMemory } from '@/lib/serverUserStore';
+import { isCloudDbEnabled, cloudFindUserByIdentifier, cloudUpsertUser } from '@/lib/supabaseDb';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,16 +15,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'กรุณากรอกรหัสผ่าน' }, { status: 400 });
     }
 
+    // Hydrate from Supabase Cloud PostgreSQL if configured
+    if (isCloudDbEnabled()) {
+      const cloudUser = await cloudFindUserByIdentifier(identifier.trim());
+      if (cloudUser) {
+        hydrateUserIntoMemory(cloudUser);
+      }
+    }
+
     const result = authenticateMember(identifier.trim(), password);
 
-    if (!result.success) {
+    if (!result.success || !result.user) {
       return NextResponse.json({ success: false, message: result.message }, { status: 401 });
+    }
+
+    // Persist lastLoginAt & ensure bundled accounts are synced to Supabase
+    if (isCloudDbEnabled()) {
+      await cloudUpsertUser(result.user);
     }
 
     return NextResponse.json({
       success: true,
       message: result.message,
-      user: result.user
+      user: result.user,
+      cloudDbConnected: isCloudDbEnabled(),
     });
 
   } catch (error: any) {

@@ -48,16 +48,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .then(res => res.json())
           .then(data => {
             if (data.success && data.user) {
-              // Trust server-authoritative point balance (ensures reward redemptions strictly deduct points)
-              const serverPoints = Math.max(0, data.user.points || 0);
+              const serverPoints = Math.max(0, Number(data.user.points) || 0);
+              const localPoints = Math.max(0, Number(parsed.points) || 0);
+              const isCloudConnected = Boolean(data.cloudDbConnected);
+
+              // With Supabase Cloud DB connected, server balance is 100% authoritative across devices.
+              // Without Cloud DB on stateless serverless (Vercel /tmp fallback), don't let a cold lambda
+              // returning stale bundled JSON (e.g. 70 P) wipe out newly earned points.
+              const effectivePoints = isCloudConnected
+                ? serverPoints
+                : Math.max(serverPoints, localPoints);
+
               const syncedUser: UserSession = {
                 ...data.user,
-                points: serverPoints
+                points: effectivePoints
               };
 
               setUser(syncedUser);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedUser));
-              localStorage.setItem('dhamma_reward_points', serverPoints.toString());
+              localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
+              window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: effectivePoints } }));
             }
           })
           .catch(() => {});

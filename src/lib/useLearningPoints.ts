@@ -108,10 +108,15 @@ export function useLearningPoints() {
 
           const serverPoints = Math.max(0, Number(data.user?.points) || 0);
           const isServerAuthoritative = Boolean(data.userExistsOnServer);
+          const isCloudConnected = Boolean(data.cloudDbConnected);
 
-          // If server has the member record, trust server balance (ensures redemptions deduct & real additions persist).
-          // Only fallback to savedAuthPoints if a serverless cold instance hasn't hydrated this member yet.
-          const effectivePoints = isServerAuthoritative ? serverPoints : savedAuthPoints;
+          // When Supabase Cloud DB is connected, server is 100% authoritative across all devices & lambdas.
+          // When running without Cloud DB on stateless serverless (e.g. Vercel /tmp fallback),
+          // prevent a cold lambda returning stale seed JSON (e.g. 70 P) from wiping newly earned points.
+          // (Note: Reward redemptions on /rewards immediately update savedAuthPoints downward, so deductions still stick.)
+          const effectivePoints = isCloudConnected
+            ? (isServerAuthoritative ? serverPoints : savedAuthPoints)
+            : (isServerAuthoritative ? Math.max(serverPoints, savedAuthPoints) : savedAuthPoints);
 
           setLearningState({
             isLoggedIn: true,
@@ -132,9 +137,9 @@ export function useLearningPoints() {
             recentTransactions: data.recentHistory || []
           });
 
-          // Strictly align localStorage caches with the real logged-in member balance
+          // Strictly align localStorage caches with the resolved member balance
           localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
-          if (savedUserStr && isServerAuthoritative) {
+          if (savedUserStr && (isCloudConnected || effectivePoints !== savedAuthPoints)) {
             try {
               const parsedAuth = JSON.parse(savedUserStr);
               if (parsedAuth.points !== effectivePoints) {
@@ -272,8 +277,9 @@ export function useLearningPoints() {
             }
           } catch {}
 
+          // Sync immediately across AuthContext, Navbar, and all hooks without firing a redundant
+          // GET /api/points that could hit a cold stateless Vercel lambda and return stale seed points.
           window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: nextBalance } }));
-          window.dispatchEvent(new Event('dhamma_points_updated'));
 
           return {
             ...result,

@@ -271,6 +271,15 @@ export function upsertGoogleUser(payload: GoogleJwtPayload): UserSession {
   return newUser;
 }
 
+// Hydrate or merge a cloud-fetched user into the local/memory store
+export function hydrateUserIntoMemory(user: UserSession): UserSession {
+  const users = getAllUsers();
+  const key = user.email.trim().toLowerCase();
+  users[key] = user;
+  saveAllUsers(users);
+  return user;
+}
+
 // Update user loans and points
 export function updateUserLoansAndPoints(
   email: string, 

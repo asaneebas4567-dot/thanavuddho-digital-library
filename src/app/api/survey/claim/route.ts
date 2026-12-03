@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { claimSurveyRewardForUser, checkUserSurveyRewardStatus } from '@/lib/serverSurveyStore';
+import { getUserByEmail, hydrateUserIntoMemory } from '@/lib/serverUserStore';
+import {
+  isCloudDbEnabled,
+  cloudGetUserByEmail,
+  cloudHasPointHistorySource,
+  cloudUpsertUser,
+  cloudInsertPointTransaction,
+} from '@/lib/supabaseDb';
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,10 +18,25 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'กรุณาระบุอีเมล' }, { status: 400 });
     }
 
+    if (isCloudDbEnabled()) {
+      const cloudUser = await cloudGetUserByEmail(email);
+      if (cloudUser) hydrateUserIntoMemory(cloudUser);
+      const claimedInCloud = await cloudHasPointHistorySource(email, 'website_survey', 'google_form_dialog');
+      const status = checkUserSurveyRewardStatus(email);
+      return NextResponse.json({
+        success: true,
+        ...status,
+        claimed: claimedInCloud || status.claimed,
+        points: cloudUser ? cloudUser.points : status.points,
+        cloudDbConnected: true,
+      });
+    }
+
     const status = checkUserSurveyRewardStatus(email);
     return NextResponse.json({
       success: true,
-      ...status
+      ...status,
+      cloudDbConnected: false,
     });
   } catch (err: any) {
     console.error('Error checking survey reward status:', err);
@@ -30,11 +53,50 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'กรุณาระบุอีเมลผู้ใช้งาน' }, { status: 400 });
     }
 
+    if (isCloudDbEnabled()) {
+      const cloudUser = await cloudGetUserByEmail(email);
+      if (cloudUser) {
+        hydrateUserIntoMemory(cloudUser);
+      }
+      const alreadyClaimedCloud = await cloudHasPointHistorySource(email, 'website_survey', 'google_form_dialog');
+      if (alreadyClaimedCloud) {
+        return NextResponse.json(
+          {
+            success: false,
+            alreadyAwarded: true,
+            message: 'สมาชิกท่านนี้ได้รับคะแนน 200 แต้มจากแบบประเมินนี้แล้ว (จำกัด 1 สิทธิ์/คน)',
+            pointsAwarded: 0,
+            currentBalance: cloudUser?.points ?? 0,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const result = claimSurveyRewardForUser(email);
 
-    return NextResponse.json(result, {
-      status: result.success ? 200 : (result.alreadyAwarded ? 409 : 400)
-    });
+    if (result.success && isCloudDbEnabled()) {
+      const updatedUser = getUserByEmail(email);
+      if (updatedUser) {
+        await cloudUpsertUser(updatedUser);
+        await cloudInsertPointTransaction({
+          id: result.transactionId || `tx_survey_${Date.now()}`,
+          userId: updatedUser.id,
+          userEmail: updatedUser.email.toLowerCase(),
+          type: 'website_survey',
+          points: result.pointsAwarded || 200,
+          title: 'ทำแบบประเมินคุณภาพเว็บไซต์ Thanavuddho Library',
+          detail: 'ประเมินคุณภาพเว็บไซต์และหนังสือดิจิทัล (Google Forms) (+200 P)',
+          sourceId: 'google_form_dialog',
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
+    return NextResponse.json(
+      { ...result, cloudDbConnected: isCloudDbEnabled() },
+      { status: result.success ? 200 : (result.alreadyAwarded ? 409 : 400) }
+    );
   } catch (err: any) {
     console.error('Error claiming survey reward:', err);
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });

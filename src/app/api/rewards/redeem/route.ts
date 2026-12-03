@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redeemReward } from '@/lib/learningPointsServer';
+import { redeemReward, getUserPointsHistory } from '@/lib/learningPointsServer';
+import { getUserByEmail, hydrateUserIntoMemory } from '@/lib/serverUserStore';
+import {
+  isCloudDbEnabled,
+  cloudGetUserByEmail,
+  cloudUpsertUser,
+  cloudInsertRedemption,
+  cloudInsertPointTransaction,
+} from '@/lib/supabaseDb';
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,6 +28,14 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const cloudEnabled = isCloudDbEnabled();
+    if (cloudEnabled) {
+      const cloudUser = await cloudGetUserByEmail(email);
+      if (cloudUser) {
+        hydrateUserIntoMemory(cloudUser);
+      }
+    }
+
     const result = redeemReward({
       userEmail: email,
       rewardId,
@@ -31,6 +47,20 @@ export async function POST(req: NextRequest) {
 
     if (!result.success) {
       return NextResponse.json(result, { status: 400 });
+    }
+
+    if (cloudEnabled) {
+      const updatedUser = getUserByEmail(email);
+      if (updatedUser) {
+        await cloudUpsertUser(updatedUser);
+      }
+      if (result.redemption) {
+        await cloudInsertRedemption(result.redemption);
+      }
+      const latestTx = getUserPointsHistory(email)[0];
+      if (latestTx && latestTx.type === 'redeem_reward') {
+        await cloudInsertPointTransaction(latestTx);
+      }
     }
 
     return NextResponse.json(result);
