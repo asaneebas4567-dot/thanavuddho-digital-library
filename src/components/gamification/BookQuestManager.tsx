@@ -620,10 +620,10 @@ export default function BookQuestManager({
             className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" 
           />
 
-          {/* Modal Container: Clean White, Deep Navy Header & Soft Border */}
-          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl shadow-2xl border-2 border-sky-400/80 z-10 text-[#243447] flex flex-col bg-white transition-all duration-300">
+          {/* Modal Container: Compact on Mobile (unchanged), Spacious Wide-Screen on Laptop/Desktop */}
+          <div className="relative w-full max-w-2xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl max-h-[92vh] lg:max-h-[94vh] lg:min-h-[78vh] overflow-y-auto rounded-3xl shadow-2xl border-2 border-sky-400/80 z-10 text-[#243447] flex flex-col bg-white transition-all duration-300">
             {/* Modal Header: Crisp White Background with Deep Navy Title */}
-            <div className="p-5 sm:p-6 bg-white border-b border-[#DCEAF3] relative text-[#243447]">
+            <div className="p-5 sm:p-6 lg:px-10 lg:py-7 bg-white border-b border-[#DCEAF3] relative text-[#243447]">
               {/* Top Controls */}
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -670,19 +670,20 @@ export default function BookQuestManager({
               </div>
 
               {/* Title & Subtitle in Deep Navy */}
-              <h2 className="text-xl sm:text-2xl font-black text-[#073B65] leading-tight tracking-tight mt-1">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-[#073B65] leading-tight tracking-tight mt-1">
                 {activeQuest.title}
               </h2>
-              <p className="text-xs sm:text-sm text-[#64748B] font-normal mt-1">
+              <p className="text-xs sm:text-sm lg:text-base text-[#64748B] font-normal mt-1">
                 {activeQuest.subtitle}
               </p>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 sm:p-7 space-y-5 overflow-y-auto flex-1 bg-[#F0F8FD]/30">
+            <div className="p-5 sm:p-7 lg:px-10 lg:py-8 space-y-5 lg:space-y-6 overflow-y-auto flex-1 bg-[#F0F8FD]/30 flex flex-col justify-between">
+              <div className="space-y-5 lg:space-y-6">
               {/* Question Header & Points Reward Pill */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-[#DCEAF3]">
-                <div className="text-base sm:text-lg font-bold text-[#073B65] flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 lg:pb-2 border-b border-[#DCEAF3]">
+                <div className="text-base sm:text-lg lg:text-xl font-bold text-[#073B65] flex items-center gap-2">
                   <HelpCircle size={20} className="text-[#079FE8] shrink-0" />
                   <span>คำถามไขปริศนาธรรม</span>
                   {currentQuestions.length > 1 && (
@@ -691,7 +692,7 @@ export default function BookQuestManager({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 text-xs sm:text-sm text-[#B88328] font-bold bg-[#FDF6E9] border border-[#F5E6C8] px-3 py-1 rounded-full w-fit">
+                <div className="flex items-center gap-1.5 text-xs sm:text-sm lg:text-base text-[#B88328] font-bold bg-[#FDF6E9] border border-[#F5E6C8] px-3.5 py-1.5 rounded-full w-fit">
                   <span>🪙 รางวัลเมื่อผ่าน: +{activeQuest.loot.points} แต้ม</span>
                 </div>
               </div>
@@ -748,17 +749,17 @@ export default function BookQuestManager({
                   )}
 
                   {/* Active Question Box */}
-                  <div className="p-4 sm:p-5 rounded-2xl bg-sky-50/70 border border-sky-200/80 text-slate-800 shadow-xs">
-                    <div className="text-sky-700 font-bold text-xs sm:text-sm uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <div className="p-4 sm:p-5 lg:p-6 rounded-2xl bg-sky-50/70 border border-sky-200/80 text-slate-800 shadow-xs">
+                    <div className="text-sky-700 font-bold text-xs sm:text-sm lg:text-base uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                       <span>คำถามข้อที่ {activeQuestionItem?.questionNumber || currentQuestionIndex + 1} จาก {currentQuestions.length}:</span>
                     </div>
-                    <h3 className="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed tracking-normal">
+                    <h3 className="text-base sm:text-lg lg:text-xl font-semibold text-slate-800 leading-relaxed tracking-normal">
                       {activeQuestionItem?.question}
                     </h3>
                   </div>
 
-                  {/* Options for Active Question */}
-                  <div className="space-y-3">
+                  {/* Options for Active Question (1-col Mobile, Spacious 2-col Grid on Laptop/Desktop) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
                     {activeQuestionItem?.options.map((opt, oIdx) => {
                       const isSelected = multiAnswers[currentQuestionIndex] === oIdx;
                       let optionStyle = 'bg-white hover:bg-sky-50/40 border border-slate-200 hover:border-sky-300 text-slate-700 shadow-xs';
@@ -781,7 +782,7 @@ export default function BookQuestManager({
                           type="button"
                           onClick={() => handleSelectOption(oIdx)}
                           disabled={quizSubmitted && !!isAnswerCorrect}
-                          className={`w-full text-left p-4 sm:p-4.5 rounded-2xl text-sm sm:text-base font-normal sm:font-medium leading-relaxed transition-all duration-200 flex items-center justify-between gap-3.5 ${
+                          className={`w-full h-full text-left p-4 sm:p-4.5 lg:p-5 rounded-2xl text-sm sm:text-base lg:text-[17px] font-normal sm:font-medium leading-relaxed transition-all duration-200 flex items-center justify-between gap-3.5 ${
                             quizSubmitted && !!isAnswerCorrect ? 'cursor-not-allowed' : 'cursor-pointer active:scale-99'
                           } ${optionStyle}`}
                         >
@@ -930,10 +931,11 @@ export default function BookQuestManager({
                       )}
                     </div>
                   )}
+              </div>
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 sm:p-5 border-t border-slate-200/80 flex items-center justify-between text-xs sm:text-sm bg-white">
+            <div className="p-4 sm:p-5 lg:px-10 border-t border-slate-200/80 flex items-center justify-between text-xs sm:text-sm bg-white">
               {isMandatoryCheckpoint && !completedQuestIds.includes(activeQuest.id) ? (
                 <div className="w-full text-center text-xs font-bold text-slate-500 py-1 flex items-center justify-center gap-1.5">
                   <span>🔒</span>
