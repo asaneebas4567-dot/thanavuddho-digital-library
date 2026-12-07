@@ -85,10 +85,12 @@ export default function VideoCard({ video, onSelect }: VideoCardProps) {
         </div>
 
         {/* Bottom Right: Duration Badge */}
-        <div className="absolute bottom-2.5 right-2.5 z-20 bg-black/80 backdrop-blur-md text-white text-[11px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-white/10">
-          <Clock className="w-3 h-3 text-sky-400" />
-          <span>{video.duration}</span>
-        </div>
+        {video.duration && (
+          <div className="absolute bottom-2.5 right-2.5 z-20 bg-black/80 backdrop-blur-md text-white text-[11px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-white/10">
+            <Clock className="w-3 h-3 text-sky-400" />
+            <span>{video.duration}</span>
+          </div>
+        )}
       </div>
 
       {/* Video Metadata Under Thumbnail */}

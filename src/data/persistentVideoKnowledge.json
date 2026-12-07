@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "lastUpdated": "2026-11-04T07:54:34.475Z",
+  "lastUpdated": "2026-12-07T04:14:45.482Z",
   "videos": [
     {
       "id": "vid-01",
@@ -38,7 +38,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:08",
+      "durationSeconds": 128
     },
     {
       "id": "vid-02",
@@ -76,7 +78,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 2,
-      "lastRecommendedAt": "2026-11-04T07:54:34.475Z"
+      "lastRecommendedAt": "2026-11-04T07:54:34.475Z",
+      "duration": "2:25",
+      "durationSeconds": 145
     },
     {
       "id": "vid-03",
@@ -114,7 +118,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:44",
+      "durationSeconds": 104
     },
     {
       "id": "vid-04",
@@ -152,7 +158,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:43",
+      "durationSeconds": 103
     },
     {
       "id": "vid-05",
@@ -190,7 +198,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:53",
+      "durationSeconds": 113
     },
     {
       "id": "vid-06",
@@ -228,7 +238,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:12",
+      "durationSeconds": 72
     },
     {
       "id": "vid-07",
@@ -266,7 +278,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "3:19",
+      "durationSeconds": 199
     },
     {
       "id": "vid-08",
@@ -304,7 +318,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:11",
+      "durationSeconds": 131
     },
     {
       "id": "vid-09",
@@ -343,7 +359,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "3:32",
+      "durationSeconds": 212
     },
     {
       "id": "vid-10",
@@ -381,7 +399,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:10",
+      "durationSeconds": 130
     },
     {
       "id": "vid-11",
@@ -419,7 +439,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:17",
+      "durationSeconds": 137
     },
     {
       "id": "vid-12",
@@ -459,7 +481,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:53",
+      "durationSeconds": 113
     },
     {
       "id": "vid-13",
@@ -497,7 +521,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:07",
+      "durationSeconds": 67
     },
     {
       "id": "vid-14",
@@ -535,7 +561,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:55",
+      "durationSeconds": 115
     },
     {
       "id": "vid-15",
@@ -576,7 +604,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "0:50",
+      "durationSeconds": 50
     },
     {
       "id": "vid-16",
@@ -614,7 +644,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:39",
+      "durationSeconds": 99
     },
     {
       "id": "vid-17",
@@ -652,7 +684,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:26",
+      "durationSeconds": 86
     },
     {
       "id": "vid-18",
@@ -690,7 +724,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:13",
+      "durationSeconds": 133
     },
     {
       "id": "vid-19",
@@ -728,7 +764,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:59",
+      "durationSeconds": 119
     },
     {
       "id": "vid-20",
@@ -767,7 +805,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:51",
+      "durationSeconds": 111
     },
     {
       "id": "vid-21",
@@ -805,7 +845,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:41",
+      "durationSeconds": 101
     },
     {
       "id": "vid-22",
@@ -844,7 +886,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:21",
+      "durationSeconds": 141
     },
     {
       "id": "vid-23",
@@ -882,7 +926,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:23",
+      "durationSeconds": 83
     },
     {
       "id": "vid-24",
@@ -920,7 +966,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:16",
+      "durationSeconds": 136
     },
     {
       "id": "vid-25",
@@ -959,7 +1007,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:05",
+      "durationSeconds": 65
     },
     {
       "id": "vid-26",
@@ -997,7 +1047,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "3:56",
+      "durationSeconds": 236
     },
     {
       "id": "vid-27",
@@ -1036,7 +1088,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:18",
+      "durationSeconds": 78
     },
     {
       "id": "vid-28",
@@ -1074,7 +1128,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "1:49",
+      "durationSeconds": 109
     },
     {
       "id": "vid-29",
@@ -1112,7 +1168,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:09",
+      "durationSeconds": 129
     },
     {
       "id": "vid-30",
@@ -1150,7 +1208,9 @@
       "status": "published",
       "isOfficialChannel": true,
       "recommendCount": 1,
-      "lastRecommendedAt": "2026-11-04T05:31:27.584Z"
+      "lastRecommendedAt": "2026-11-04T05:31:27.584Z",
+      "duration": "2:18",
+      "durationSeconds": 138
     }
   ],
   "unansweredQueriesLog": []

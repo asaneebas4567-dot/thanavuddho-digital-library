@@ -48,7 +48,7 @@ function VideosMainContent() {
               tiktokId: item.tiktokId,
               platform: isTikTok ? 'tiktok' : (item.platform || 'youtube'),
               thumbnail: item.thumbnail || (isTikTok ? 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=80&w=600' : '/images/books/book-placeholder.jpg'),
-              duration: item.startFormatted || '01:00',
+              duration: item.duration || '',
               video_type: isTikTok ? 'tiktok_short' : 'dhamma',
               orientation: isTikTok ? 'vertical' : (item.orientation || 'horizontal'),
               aspect_ratio: isTikTok ? '9:16' : '16:9',
@@ -71,19 +71,34 @@ function VideosMainContent() {
       })
       .catch(() => {});
 
-    // 2. Fetch live YouTube views
+    // 2. Fetch live YouTube views & real durations
     fetch('/api/youtube/views')
       .then(res => res.json())
       .then(data => {
-        if (data.success && data.views) {
+        if (data.success && (data.views || data.durations)) {
           setVideos(prev => prev.map(v => {
-            if (v.youtubeId && data.views[v.youtubeId] !== undefined) {
-              return { ...v, view_count: data.views[v.youtubeId] };
+            if (!v.youtubeId) return v;
+            const liveView = data.views?.[v.youtubeId];
+            const liveDuration = data.durations?.[v.youtubeId];
+            if (liveView !== undefined || liveDuration) {
+              return {
+                ...v,
+                ...(liveView !== undefined ? { view_count: liveView } : {}),
+                ...(liveDuration ? { duration: liveDuration } : {}),
+              };
             }
             return v;
           }));
-          if (selectedVideo && selectedVideo.youtubeId && data.views[selectedVideo.youtubeId] !== undefined) {
-            setSelectedVideo(prev => prev ? { ...prev, view_count: data.views[prev.youtubeId!] } : null);
+          if (selectedVideo && selectedVideo.youtubeId) {
+            const liveView = data.views?.[selectedVideo.youtubeId];
+            const liveDuration = data.durations?.[selectedVideo.youtubeId];
+            if (liveView !== undefined || liveDuration) {
+              setSelectedVideo(prev => prev ? {
+                ...prev,
+                ...(liveView !== undefined ? { view_count: liveView } : {}),
+                ...(liveDuration ? { duration: liveDuration } : {}),
+              } : null);
+            }
           }
         }
       })

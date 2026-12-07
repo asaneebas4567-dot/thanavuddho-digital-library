@@ -737,9 +737,11 @@ export default function VideoWatchView({
                         </div>
                       )}
 
-                      <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] text-white font-mono font-bold">
-                        {recVideo.duration}
-                      </div>
+                      {recVideo.duration && (
+                        <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] text-white font-mono font-bold">
+                          {recVideo.duration}
+                        </div>
+                      )}
 
                       <div className="absolute top-1 left-1">
                         <span className="px-1.5 py-0.5 rounded bg-black/70 text-[9px] text-white font-bold">

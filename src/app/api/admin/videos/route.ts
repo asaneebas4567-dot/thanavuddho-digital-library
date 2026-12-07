@@ -108,6 +108,33 @@ export async function POST(req: NextRequest) {
         youtubeId = extractYouTubeId(rawUrl) || '';
       }
 
+      // Auto-fetch real YouTube duration if adding/updating a YouTube video without duration
+      let resolvedDuration: string | undefined = video.duration ? String(video.duration).trim() : undefined;
+      let resolvedDurationSeconds: number | undefined = video.durationSeconds ? Number(video.durationSeconds) : undefined;
+      if (!isTikTok && youtubeId && youtubeId.length === 11 && !resolvedDuration) {
+        try {
+          const ytRes = await fetch(`https://www.youtube.com/watch?v=${youtubeId}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+          });
+          if (ytRes.ok) {
+            const ytHtml = await ytRes.text();
+            const lenMatch = ytHtml.match(/"lengthSeconds":\s*"(\d+)"/);
+            if (lenMatch && Number(lenMatch[1]) > 0) {
+              const sec = Number(lenMatch[1]);
+              resolvedDurationSeconds = sec;
+              const h = Math.floor(sec / 3600);
+              const m = Math.floor((sec % 3600) / 60);
+              const s = sec % 60;
+              resolvedDuration = h > 0
+                ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+                : `${m}:${String(s).padStart(2, '0')}`;
+            }
+          }
+        } catch {
+          // non-fatal
+        }
+      }
+
       const id = video.id || `vid-${Date.now()}`;
       const url = rawUrl || (isTikTok ? (tiktokId ? `https://www.tiktok.com/@thanavuddhostory/video/${tiktokId}` : 'https://www.tiktok.com/@thanavuddhostory') : (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : ''));
       
@@ -127,6 +154,8 @@ export async function POST(req: NextRequest) {
         transcript: video.transcript || undefined,
         transcriptSegments: Array.isArray(video.transcriptSegments) ? video.transcriptSegments : undefined,
         hasVerifiedTranscript: !!video.hasVerifiedTranscript,
+        duration: resolvedDuration,
+        durationSeconds: resolvedDurationSeconds,
         startSeconds: video.startSeconds ? Number(video.startSeconds) : undefined,
         startFormatted: video.startFormatted || undefined,
         tags: Array.isArray(video.tags) ? video.tags : (video.tags ? String(video.tags).split(',').map((t: string) => t.trim()) : (isTikTok ? ['TikTok', 'คลิปติ๊กต๊อก', 'thanavuddhostory', 'ธรรมะรอบตัว'] : [])),

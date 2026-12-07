@@ -166,9 +166,11 @@ export default function HomeMediaShowcase() {
                   )}
 
                   {/* Duration Badge */}
-                  <span className="absolute bottom-2 right-2 bg-slate-950/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                    {vid.duration}
-                  </span>
+                  {vid.duration && (
+                    <span className="absolute bottom-2 right-2 bg-slate-950/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                      {vid.duration}
+                    </span>
+                  )}
                 </div>
 
                 {/* Metadata */}

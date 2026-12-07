@@ -1,13 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// In-memory cache for live YouTube view counts
+// In-memory cache for live YouTube view counts & real durations
 interface CacheEntry {
-  viewCount: number;
+  viewCount: number | null;
+  duration?: string;
   updatedAt: number;
 }
 
 const cache: Record<string, CacheEntry> = {};
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
+
+function formatDurationSeconds(totalSeconds: number): string {
+  const sec = Math.max(1, Math.round(totalSeconds));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
 
 // Baseline verified counts (fallback if YouTube blocks or network delays)
 const baselineVerifiedCounts: Record<string, number> = {
@@ -43,11 +55,11 @@ const baselineVerifiedCounts: Record<string, number> = {
   '7l5osoqMxlg': 1150,
 };
 
-async function fetchLiveYouTubeViews(youtubeId: string): Promise<number | null> {
+async function fetchLiveYouTubeMeta(youtubeId: string): Promise<{ viewCount: number | null; duration?: string }> {
   const cached = cache[youtubeId];
   const now = Date.now();
   if (cached && now - cached.updatedAt < CACHE_TTL_MS) {
-    return cached.viewCount;
+    return { viewCount: cached.viewCount, duration: cached.duration };
   }
 
   try {
@@ -60,21 +72,25 @@ async function fetchLiveYouTubeViews(youtubeId: string): Promise<number | null> 
     });
 
     if (!res.ok) {
-      return baselineVerifiedCounts[youtubeId] ?? null;
+      return { viewCount: baselineVerifiedCounts[youtubeId] ?? null };
     }
 
     const html = await res.text();
-    const match = html.match(/"viewCount":\s*"(\d+)"/);
-    if (match && match[1]) {
-      const count = parseInt(match[1], 10);
-      cache[youtubeId] = { viewCount: count, updatedAt: now };
-      return count;
-    }
-  } catch (e) {
+    const viewMatch = html.match(/"viewCount":\s*"(\d+)"/);
+    const durMatch = html.match(/"lengthSeconds":\s*"(\d+)"/);
+
+    const count = viewMatch?.[1] ? parseInt(viewMatch[1], 10) : (baselineVerifiedCounts[youtubeId] ?? null);
+    const duration = durMatch?.[1] && parseInt(durMatch[1], 10) > 0
+      ? formatDurationSeconds(parseInt(durMatch[1], 10))
+      : undefined;
+
+    cache[youtubeId] = { viewCount: count, duration, updatedAt: now };
+    return { viewCount: count, duration };
+  } catch {
     // Return baseline if fetch fails
   }
 
-  return baselineVerifiedCounts[youtubeId] ?? null;
+  return { viewCount: baselineVerifiedCounts[youtubeId] ?? null };
 }
 
 export async function GET(req: NextRequest) {
@@ -85,13 +101,17 @@ export async function GET(req: NextRequest) {
     ? idsParam.split(',').map(s => s.trim()).filter(Boolean)
     : Object.keys(baselineVerifiedCounts);
 
-  const results: Record<string, number> = {};
+  const views: Record<string, number> = {};
+  const durations: Record<string, string> = {};
 
   await Promise.all(
     targetIds.map(async (id) => {
-      const count = await fetchLiveYouTubeViews(id);
-      if (count !== null) {
-        results[id] = count;
+      const meta = await fetchLiveYouTubeMeta(id);
+      if (meta.viewCount !== null) {
+        views[id] = meta.viewCount;
+      }
+      if (meta.duration) {
+        durations[id] = meta.duration;
       }
     })
   );
@@ -99,6 +119,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     source: 'YouTube Live Data',
-    views: results
+    views,
+    durations,
   });
 }

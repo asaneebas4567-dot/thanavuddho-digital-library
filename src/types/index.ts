@@ -395,6 +395,8 @@ export interface VideoKnowledgeItem {
   transcript?: string;
   transcriptSegments?: VideoTranscriptSegment[];
   hasVerifiedTranscript: boolean;
+  duration?: string;
+  durationSeconds?: number;
   startSeconds?: number;
   startFormatted?: string;
   tags: string[];
