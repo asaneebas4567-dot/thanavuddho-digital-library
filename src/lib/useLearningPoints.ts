@@ -1,6 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import {
+  getClientVaultEntry,
+  hasClientVaultSource,
+  syncActiveUserPointsStorage,
+} from '@/lib/clientPointsVault';
 
 export interface UserLearningState {
   isLoggedIn: boolean;
@@ -93,30 +98,54 @@ export function useLearningPoints() {
         return;
       }
 
-      // 2. Fetch authoritative balance from server API
-      const res = await fetch(`/api/points?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
+      // Instant hydrate from per-email client vault before network call (zero flicker)
+      const vaultEntry = getClientVaultEntry(email);
+      const localBaseline = Math.max(savedAuthPoints, vaultEntry?.points ?? 0);
+      setLearningState(prev => ({
+        ...prev,
+        isLoggedIn: true,
+        userEmail: email,
+        userName: name,
+        userPicture: picture,
+        availablePoints: localBaseline,
+        todayPoints: Math.max(prev.todayPoints, vaultEntry?.todayPoints ?? 0),
+        dailyLearningPoints: Math.max(prev.dailyLearningPoints, vaultEntry?.dailyLearningPoints ?? 0),
+      }));
+
+      // 2. Fetch authoritative balance from server API (Supabase or HMAC-signed server cookie ledger)
+      const res = await fetch(`/api/points?email=${encodeURIComponent(email)}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
           const videoMins = Math.floor((data.today?.videoSeconds || 0) / 60);
           const audioMins = Math.floor((data.today?.audioSeconds || 0) / 60);
 
-          const dailyLearning = data.today?.dailyLearningPoints ?? 0;
+          const serverDailyLearning = data.today?.dailyLearningPoints ?? 0;
+          const serverTodayPoints = data.today?.pointsEarnedToday ?? 0;
           const dailyCap = data.today?.dailyLearningCap ?? 100;
-          const remainingQuota = Math.max(0, dailyCap - dailyLearning);
-          const isCapReached = dailyLearning >= dailyCap;
 
           const serverPoints = Math.max(0, Number(data.user?.points) || 0);
-          const isServerAuthoritative = Boolean(data.userExistsOnServer);
-          const isCloudConnected = Boolean(data.cloudDbConnected);
+          const isServerAuthoritative = Boolean(data.cloudDbConnected || data.hasSignedLedger);
 
-          // When Supabase Cloud DB is connected, server is 100% authoritative across all devices & lambdas.
-          // When running without Cloud DB on stateless serverless (e.g. Vercel /tmp fallback),
-          // prevent a cold lambda returning stale seed JSON (e.g. 70 P) from wiping newly earned points.
-          // (Note: Reward redemptions on /rewards immediately update savedAuthPoints downward, so deductions still stick.)
-          const effectivePoints = isCloudConnected
-            ? (isServerAuthoritative ? serverPoints : savedAuthPoints)
-            : (isServerAuthoritative ? Math.max(serverPoints, savedAuthPoints) : savedAuthPoints);
+          // When Supabase OR the HMAC-signed server cookie is present, trust server strictly
+          // (so both earnings AND reward redemptions stay 100% accurate).
+          // Only when neither exists yet (cold stateless server), preserve the higher verified local balance.
+          const effectivePoints = isServerAuthoritative
+            ? serverPoints
+            : Math.max(serverPoints, localBaseline);
+
+          const effectiveTodayPoints = isServerAuthoritative
+            ? Math.max(serverTodayPoints, vaultEntry?.todayPoints ?? 0)
+            : Math.max(serverTodayPoints, vaultEntry?.todayPoints ?? 0);
+          const effectiveDailyLearning = Math.min(
+            dailyCap,
+            Math.max(serverDailyLearning, vaultEntry?.dailyLearningPoints ?? 0)
+          );
+          const remainingQuota = Math.max(0, dailyCap - effectiveDailyLearning);
+          const isCapReached = effectiveDailyLearning >= dailyCap;
 
           setLearningState({
             isLoggedIn: true,
@@ -124,8 +153,8 @@ export function useLearningPoints() {
             userName: data.user?.name || name,
             userPicture: data.user?.picture || picture,
             availablePoints: effectivePoints,
-            todayPoints: data.today?.pointsEarnedToday || 0,
-            dailyLearningPoints: dailyLearning,
+            todayPoints: effectiveTodayPoints,
+            dailyLearningPoints: effectiveDailyLearning,
             dailyLearningCap: dailyCap,
             remainingDailyQuota: remainingQuota,
             isDailyCapReached: isCapReached,
@@ -134,29 +163,17 @@ export function useLearningPoints() {
             videoMinutesToday: videoMins,
             audioMinutesToday: audioMins,
             quizzesCompletedToday: data.today?.quizzesCompleted?.length || 0,
-            recentTransactions: data.recentHistory || []
+            recentTransactions: (data.recentHistory && data.recentHistory.length > 0)
+              ? data.recentHistory
+              : (vaultEntry?.transactions || [])
           });
 
-          // Strictly align localStorage caches with the resolved member balance
-          localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
-          if (savedUserStr && (isCloudConnected || effectivePoints !== savedAuthPoints)) {
-            try {
-              const parsedAuth = JSON.parse(savedUserStr);
-              if (parsedAuth.points !== effectivePoints) {
-                parsedAuth.points = effectivePoints;
-                localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsedAuth));
-                window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: effectivePoints } }));
-              }
-            } catch {}
-          }
+          // Align per-email vault, localStorage & AuthContext with resolved balance
+          syncActiveUserPointsStorage(email, effectivePoints, {
+            todayPoints: effectiveTodayPoints,
+            dailyLearningPoints: effectiveDailyLearning,
+          });
         }
-      } else {
-        setLearningState(prev => ({
-          ...prev,
-          isLoggedIn: true,
-          userEmail: email,
-          availablePoints: savedAuthPoints
-        }));
       }
     } catch (err) {
       console.error('Failed to fetch learning points:', err);
@@ -173,12 +190,26 @@ export function useLearningPoints() {
     };
 
     const handlePointsSynced = (event: Event) => {
-      const custom = event as CustomEvent<{ points?: number }>;
+      const custom = event as CustomEvent<{
+        points?: number;
+        todayPoints?: number;
+        dailyLearningPoints?: number;
+      }>;
       if (typeof custom.detail?.points === 'number') {
         const nextPoints = Math.max(0, custom.detail.points);
         setLearningState(prev => ({
           ...prev,
           availablePoints: nextPoints,
+          ...(typeof custom.detail?.todayPoints === 'number'
+            ? { todayPoints: Math.max(0, custom.detail.todayPoints) }
+            : {}),
+          ...(typeof custom.detail?.dailyLearningPoints === 'number'
+            ? {
+                dailyLearningPoints: Math.min(prev.dailyLearningCap, Math.max(0, custom.detail.dailyLearningPoints)),
+                remainingDailyQuota: Math.max(0, prev.dailyLearningCap - custom.detail.dailyLearningPoints),
+                isDailyCapReached: custom.detail.dailyLearningPoints >= prev.dailyLearningCap,
+              }
+            : {}),
         }));
       }
     };
@@ -225,7 +256,7 @@ export function useLearningPoints() {
         const parsed = JSON.parse(savedUserStr);
         email = (parsed.email || '').trim().toLowerCase();
         if (typeof parsed.points === 'number') {
-          knownBalance = Math.max(0, parsed.points);
+          knownBalance = Math.max(knownBalance, Math.max(0, parsed.points));
         }
       } catch {}
     }
@@ -241,10 +272,51 @@ export function useLearningPoints() {
       };
     }
 
+    const vaultEntry = getClientVaultEntry(email);
+    if (vaultEntry && vaultEntry.points > knownBalance) {
+      knownBalance = vaultEntry.points;
+    }
+
+    // Optimistically save deterministic awards (e.g. Book Quest +2,000 P, Quiz, Daily Check-In)
+    // immediately BEFORE network roundtrip so navigating straight to /rewards never drops the earn!
+    const optimisticPoints =
+      typeof params.customPoints === 'number' &&
+      params.customPoints > 0 &&
+      !hasClientVaultSource(email, params.type, params.sourceId)
+        ? Math.round(params.customPoints)
+        : 0;
+
+    let didOptimisticUpdate = false;
+    const prevTodayPoints = Math.max(learningState.todayPoints || 0, vaultEntry?.todayPoints ?? 0);
+
+    if (optimisticPoints > 0) {
+      const optimisticBalance = knownBalance + optimisticPoints;
+      const optimisticToday = prevTodayPoints + optimisticPoints;
+      didOptimisticUpdate = true;
+      setLearningState(prev => ({
+        ...prev,
+        availablePoints: optimisticBalance,
+        todayPoints: optimisticToday,
+      }));
+      syncActiveUserPointsStorage(email, optimisticBalance, {
+        todayPoints: optimisticToday,
+        newTransaction: {
+          id: `tx_local_${Date.now()}`,
+          type: params.type,
+          points: optimisticPoints,
+          title: params.customTitle || params.chapterTitle || 'รับคะแนนสะสม',
+          sourceId: params.sourceId,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+
     try {
       const res = await fetch('/api/points', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        keepalive: true,
         body: JSON.stringify({
           email,
           clientKnownPoints: knownBalance,
@@ -254,32 +326,62 @@ export function useLearningPoints() {
 
       if (res.ok) {
         const result = await res.json();
+        const isAuthoritative = Boolean(result.cloudDbConnected || result.hasSignedLedger);
+
+        if (result.alreadyEarned) {
+          if (didOptimisticUpdate) {
+            const reverted = isAuthoritative && typeof result.currentBalance === 'number'
+              ? Math.max(0, result.currentBalance)
+              : knownBalance;
+            setLearningState(prev => ({
+              ...prev,
+              availablePoints: reverted,
+              todayPoints: prevTodayPoints,
+            }));
+            syncActiveUserPointsStorage(email, reverted, { todayPoints: prevTodayPoints });
+          }
+          return result;
+        }
+
         if (result.success && result.pointsEarned > 0) {
-          // Exact real addition: previous verified balance + newly earned points
           const expectedSum = knownBalance + result.pointsEarned;
           const nextBalance =
-            typeof result.currentBalance === 'number' && result.currentBalance >= expectedSum
-              ? result.currentBalance
+            typeof result.currentBalance === 'number'
+              ? (isAuthoritative ? Math.max(result.currentBalance, expectedSum) : Math.max(result.currentBalance, expectedSum))
               : expectedSum;
+          const nextToday = Math.max(
+            prevTodayPoints + result.pointsEarned,
+            Number(result.todayPoints) || 0
+          );
+          const nextDailyLearning = typeof result.dailyLearningPoints === 'number'
+            ? result.dailyLearningPoints
+            : undefined;
 
           setLearningState(prev => ({
             ...prev,
             availablePoints: nextBalance,
-            todayPoints: (prev.todayPoints || 0) + result.pointsEarned,
+            todayPoints: nextToday,
+            ...(nextDailyLearning !== undefined
+              ? {
+                  dailyLearningPoints: nextDailyLearning,
+                  remainingDailyQuota: Math.max(0, prev.dailyLearningCap - nextDailyLearning),
+                  isDailyCapReached: nextDailyLearning >= prev.dailyLearningCap,
+                }
+              : {}),
           }));
 
-          try {
-            localStorage.setItem('dhamma_reward_points', nextBalance.toString());
-            if (savedUserStr) {
-              const parsedAuth = JSON.parse(savedUserStr);
-              parsedAuth.points = nextBalance;
-              localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsedAuth));
-            }
-          } catch {}
-
-          // Sync immediately across AuthContext, Navbar, and all hooks without firing a redundant
-          // GET /api/points that could hit a cold stateless Vercel lambda and return stale seed points.
-          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: nextBalance } }));
+          syncActiveUserPointsStorage(email, nextBalance, {
+            todayPoints: nextToday,
+            dailyLearningPoints: nextDailyLearning,
+            newTransaction: {
+              id: `tx_srv_${Date.now()}`,
+              type: params.type,
+              points: result.pointsEarned,
+              title: params.customTitle || params.chapterTitle || 'รับคะแนนสะสม',
+              sourceId: params.sourceId,
+              timestamp: new Date().toISOString(),
+            },
+          });
 
           return {
             ...result,
@@ -291,8 +393,15 @@ export function useLearningPoints() {
     } catch (err) {
       console.error('Error reporting earn points:', err);
     }
-    return null;
-  }, [learningState.availablePoints]);
+    return didOptimisticUpdate
+      ? {
+          success: true,
+          pointsEarned: optimisticPoints,
+          currentBalance: knownBalance + optimisticPoints,
+          message: `บันทึกคะแนน +${optimisticPoints} แต้มเรียบร้อยแล้ว`,
+        }
+      : null;
+  }, [learningState.availablePoints, learningState.todayPoints]);
 
   return {
     ...learningState,

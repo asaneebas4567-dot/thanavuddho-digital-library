@@ -8,6 +8,10 @@ import {
   cloudInsertRedemption,
   cloudInsertPointTransaction,
 } from '@/lib/supabaseDb';
+import {
+  hydrateUserFromLedgerCookie,
+  attachLedgerCookie,
+} from '@/lib/pointsLedgerCookie';
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,16 +32,24 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const cleanEmail = email.trim().toLowerCase();
     const cloudEnabled = isCloudDbEnabled();
+    let cloudVerified = false;
+
     if (cloudEnabled) {
-      const cloudUser = await cloudGetUserByEmail(email);
+      const cloudUser = await cloudGetUserByEmail(cleanEmail);
       if (cloudUser) {
         hydrateUserIntoMemory(cloudUser);
+        cloudVerified = true;
       }
     }
 
+    if (!cloudVerified) {
+      hydrateUserFromLedgerCookie(req, cleanEmail);
+    }
+
     const result = redeemReward({
-      userEmail: email,
+      userEmail: cleanEmail,
       rewardId,
       recipientName,
       recipientPhone,
@@ -49,21 +61,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result, { status: 400 });
     }
 
+    let cloudWriteOk = false;
     if (cloudEnabled) {
-      const updatedUser = getUserByEmail(email);
+      const updatedUser = getUserByEmail(cleanEmail);
       if (updatedUser) {
-        await cloudUpsertUser(updatedUser);
+        const saved = await cloudUpsertUser(updatedUser);
+        if (saved) cloudWriteOk = true;
       }
       if (result.redemption) {
         await cloudInsertRedemption(result.redemption);
       }
-      const latestTx = getUserPointsHistory(email)[0];
+      const latestTx = getUserPointsHistory(cleanEmail)[0];
       if (latestTx && latestTx.type === 'redeem_reward') {
         await cloudInsertPointTransaction(latestTx);
       }
     }
 
-    return NextResponse.json(result);
+    const response = NextResponse.json({
+      ...result,
+      cloudDbConnected: cloudVerified || cloudWriteOk,
+      hasSignedLedger: true,
+    });
+
+    if (typeof result.remainingPoints === 'number') {
+      attachLedgerCookie(req, response, cleanEmail, {
+        points: Math.max(0, result.remainingPoints),
+      });
+    }
+
+    return response;
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

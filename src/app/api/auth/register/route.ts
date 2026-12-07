@@ -7,6 +7,7 @@ import {
   cloudUpsertUser,
   cloudInsertPointTransaction,
 } from '@/lib/supabaseDb';
+import { attachLedgerCookie } from '@/lib/pointsLedgerCookie';
 
 export async function POST(req: NextRequest) {
   try {
@@ -52,8 +53,10 @@ export async function POST(req: NextRequest) {
     };
 
     // Persist newly registered member + welcome bonus transaction to Supabase Cloud PostgreSQL
+    let cloudWriteOk = false;
     if (isCloudDbEnabled()) {
-      await cloudUpsertUser(updatedUser);
+      const saved = await cloudUpsertUser(updatedUser);
+      if (saved) cloudWriteOk = true;
       if (bonusResult.pointsEarned > 0) {
         await cloudInsertPointTransaction({
           id: `tx_welcome_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -69,17 +72,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: result.message,
       user: updatedUser,
-      cloudDbConnected: isCloudDbEnabled(),
+      cloudDbConnected: cloudWriteOk,
+      hasSignedLedger: true,
       welcomeBonus: {
         points: bonusResult.pointsEarned,
         isNewMemberWelcome: true,
         message: 'ยินดีต้อนรับสมาชิกใหม่! คุณได้รับคะแนนต้อนรับ 500 แต้ม'
       }
     });
+
+    attachLedgerCookie(req, response, updatedUser.email, { points: updatedUser.points });
+    return response;
 
   } catch (error: any) {
     console.error('Registration API Error:', error);

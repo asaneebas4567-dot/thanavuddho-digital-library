@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { RewardItem, RewardRedemption } from '@/lib/learningPointsServer';
 import { useLearningPoints } from '@/lib/useLearningPoints';
+import { syncActiveUserPointsStorage } from '@/lib/clientPointsVault';
 import DailyActivityWidget from '@/components/rewards/DailyActivityWidget';
 import DailyLoginStreakModal from '@/components/gamification/DailyLoginStreakModal';
 
@@ -241,6 +242,7 @@ export default function RewardsShopPage() {
       const res = await fetch('/api/rewards/redeem', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           email: userEmail,
           rewardId: selectedReward.id,
@@ -257,20 +259,10 @@ export default function RewardsShopPage() {
         setSubmitError(data.message || 'ไม่สามารถแลกของรางวัลได้');
       } else {
         setSuccessRedemption(data.redemption);
-        // Immediately sync deducted points across localStorage, AuthContext, Navbar, and Rewards Shop
+        // Immediately sync deducted points across per-email vault, localStorage, AuthContext, Navbar, and Rewards Shop
         if (typeof data.remainingPoints === 'number' && typeof window !== 'undefined') {
           const nextBalance = Math.max(0, data.remainingPoints);
-          try {
-            localStorage.setItem('dhamma_reward_points', nextBalance.toString());
-            const savedUserStr = localStorage.getItem('thanavuddho_auth_user');
-            if (savedUserStr) {
-              const parsed = JSON.parse(savedUserStr);
-              parsed.points = nextBalance;
-              localStorage.setItem('thanavuddho_auth_user', JSON.stringify(parsed));
-            }
-          } catch {}
-          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: nextBalance } }));
-          window.dispatchEvent(new Event('dhamma_points_updated'));
+          syncActiveUserPointsStorage(userEmail, nextBalance);
         }
         await refreshPoints();
         await fetchShopData();

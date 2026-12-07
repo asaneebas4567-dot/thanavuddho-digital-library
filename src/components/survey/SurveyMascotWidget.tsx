@@ -21,6 +21,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { syncActiveUserPointsStorage } from '@/lib/clientPointsVault';
 import LazadaRewardPopup, { RewardCelebrationData } from '@/components/rewards/LazadaRewardPopup';
 
 const GOOGLE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeXm0BjEItVpzTyy6KMPUeRVFw9r7Z-hSczqDeTOytPc3NTXQ/viewform?usp=dialog';
@@ -271,6 +272,7 @@ export default function SurveyMascotWidget() {
       const res = await fetch('/api/survey/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email: user.email })
       });
 
@@ -280,8 +282,10 @@ export default function SurveyMascotWidget() {
         setIsClaimed(true);
         // Play rewarding chime
         playRewardChime();
-        // Server (/api/survey/claim) already credited +200 points; trigger authoritative sync instead of double-adding
-        if (typeof window !== 'undefined') {
+        // Server (/api/survey/claim) already credited +200 points & updated signed cookie; sync exact balance immediately
+        if (typeof data.currentBalance === 'number') {
+          syncActiveUserPointsStorage(user.email, data.currentBalance);
+        } else if (typeof window !== 'undefined') {
           window.dispatchEvent(new Event('dhamma_points_updated'));
         }
         // Trigger Lazada-style surprise celebration popup!

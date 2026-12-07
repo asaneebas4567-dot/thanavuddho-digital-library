@@ -8,6 +8,7 @@ import {
   cloudUpsertUser,
   cloudInsertPointTransaction,
 } from '@/lib/supabaseDb';
+import { hydrateUserFromLedgerCookie, attachLedgerCookie } from '@/lib/pointsLedgerCookie';
 
 export async function GET(req: NextRequest) {
   try {
@@ -53,10 +54,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'กรุณาระบุอีเมลผู้ใช้งาน' }, { status: 400 });
     }
 
+    let cloudVerified = false;
     if (isCloudDbEnabled()) {
       const cloudUser = await cloudGetUserByEmail(email);
       if (cloudUser) {
         hydrateUserIntoMemory(cloudUser);
+        cloudVerified = true;
       }
       const alreadyClaimedCloud = await cloudHasPointHistorySource(email, 'website_survey', 'google_form_dialog');
       if (alreadyClaimedCloud) {
@@ -73,12 +76,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (!cloudVerified) {
+      hydrateUserFromLedgerCookie(req, email);
+    }
+
     const result = claimSurveyRewardForUser(email);
 
+    let cloudWriteOk = false;
     if (result.success && isCloudDbEnabled()) {
       const updatedUser = getUserByEmail(email);
       if (updatedUser) {
-        await cloudUpsertUser(updatedUser);
+        const saved = await cloudUpsertUser(updatedUser);
+        if (saved) cloudWriteOk = true;
         await cloudInsertPointTransaction({
           id: result.transactionId || `tx_survey_${Date.now()}`,
           userId: updatedUser.id,
@@ -93,10 +102,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(
-      { ...result, cloudDbConnected: isCloudDbEnabled() },
+    const response = NextResponse.json(
+      { ...result, cloudDbConnected: cloudVerified || cloudWriteOk, hasSignedLedger: true },
       { status: result.success ? 200 : (result.alreadyAwarded ? 409 : 400) }
     );
+
+    if (result.success && typeof result.currentBalance === 'number') {
+      attachLedgerCookie(req, response, email, { points: result.currentBalance });
+    }
+
+    return response;
   } catch (err: any) {
     console.error('Error claiming survey reward:', err);
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });

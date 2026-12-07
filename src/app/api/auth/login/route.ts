@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateMember, hydrateUserIntoMemory } from '@/lib/serverUserStore';
 import { isCloudDbEnabled, cloudFindUserByIdentifier, cloudUpsertUser } from '@/lib/supabaseDb';
+import { hydrateUserFromLedgerCookie, attachLedgerCookie } from '@/lib/pointsLedgerCookie';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,10 +17,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Hydrate from Supabase Cloud PostgreSQL if configured
+    let cloudVerified = false;
     if (isCloudDbEnabled()) {
       const cloudUser = await cloudFindUserByIdentifier(identifier.trim());
       if (cloudUser) {
         hydrateUserIntoMemory(cloudUser);
+        cloudVerified = true;
       }
     }
 
@@ -29,17 +32,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: result.message }, { status: 401 });
     }
 
-    // Persist lastLoginAt & ensure bundled accounts are synced to Supabase
-    if (isCloudDbEnabled()) {
-      await cloudUpsertUser(result.user);
+    let finalUser = result.user;
+    let hasSignedLedger = false;
+
+    // If Supabase is NOT verified, restore member's verified balance from HMAC-signed cookie ledger
+    if (!cloudVerified) {
+      const hydrated = hydrateUserFromLedgerCookie(req, finalUser.email);
+      if (hydrated.ledger && hydrated.user) {
+        finalUser = { ...finalUser, points: hydrated.user.points };
+        hasSignedLedger = true;
+      }
     }
 
-    return NextResponse.json({
+    // Persist lastLoginAt & ensure bundled accounts are synced to Supabase
+    let cloudWriteOk = false;
+    if (isCloudDbEnabled()) {
+      const saved = await cloudUpsertUser(finalUser);
+      if (saved) cloudWriteOk = true;
+    }
+
+    const response = NextResponse.json({
       success: true,
       message: result.message,
-      user: result.user,
-      cloudDbConnected: isCloudDbEnabled(),
+      user: finalUser,
+      cloudDbConnected: cloudVerified || cloudWriteOk,
+      hasSignedLedger,
     });
+
+    if (cloudVerified || cloudWriteOk || hasSignedLedger) {
+      attachLedgerCookie(req, response, finalUser.email, { points: finalUser.points });
+    }
+    return response;
 
   } catch (error: any) {
     console.error('Login API Error:', error);

@@ -8,6 +8,7 @@ import {
   cloudUpsertUser,
   cloudInsertPointTransaction,
 } from '@/lib/supabaseDb';
+import { hydrateUserFromLedgerCookie, attachLedgerCookie } from '@/lib/pointsLedgerCookie';
 
 function parseJwt(token: string): GoogleJwtPayload | null {
   try {
@@ -69,8 +70,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let hasSignedLedger = false;
+    if (!cloudUser) {
+      const hydrated = hydrateUserFromLedgerCookie(req, emailKey);
+      if (hydrated.ledger && hydrated.user) {
+        hasSignedLedger = true;
+      }
+    }
+
     const existingUsers = getAllUsers();
-    const isFirstTimeUser = !cloudUser && !existingUsers[emailKey];
+    const isFirstTimeUser = !cloudUser && !hasSignedLedger && !existingUsers[emailKey];
 
     // Upsert into persistent server store
     let userSession = upsertGoogleUser(payload);
@@ -87,8 +96,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Persist Google user session & optional welcome bonus to Supabase Cloud PostgreSQL
+    let cloudWriteOk = false;
     if (isCloudDbEnabled()) {
-      await cloudUpsertUser(userSession);
+      const saved = await cloudUpsertUser(userSession);
+      if (saved) cloudWriteOk = true;
       if (isFirstTimeUser && welcomeBonusInfo?.points > 0) {
         await cloudInsertPointTransaction({
           id: `tx_welcome_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -104,13 +115,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'เข้าสู่ระบบด้วย Google สำเร็จเรียบร้อย',
       user: userSession,
       welcomeBonus: welcomeBonusInfo,
-      cloudDbConnected: isCloudDbEnabled(),
+      cloudDbConnected: Boolean(cloudUser || cloudWriteOk),
+      hasSignedLedger: true,
     });
+
+    attachLedgerCookie(req, response, userSession.email, { points: userSession.points });
+    return response;
   } catch (error: any) {
     console.error('Google Auth Verify Error:', error);
     return NextResponse.json(

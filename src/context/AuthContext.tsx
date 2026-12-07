@@ -3,6 +3,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserSession } from '@/types/auth';
 import { LoanRecord } from '@/types';
+import {
+  getClientVaultEntry,
+  syncActiveUserPointsStorage,
+} from '@/lib/clientPointsVault';
 
 interface RegisterData {
   name: string;
@@ -41,21 +45,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed: UserSession = JSON.parse(saved);
-        setUser(parsed);
+        const vaultOnMount = getClientVaultEntry(parsed.email);
+        const initialPoints = Math.max(Number(parsed.points) || 0, vaultOnMount?.points ?? 0);
+        setUser({ ...parsed, points: initialPoints });
 
-        // Fetch fresh authoritative data from server
-        fetch(`/api/user/sync?email=${encodeURIComponent(parsed.email)}`, { cache: 'no-store' })
+        // Fetch fresh authoritative data from server (Supabase or HMAC-signed cookie ledger)
+        fetch(`/api/user/sync?email=${encodeURIComponent(parsed.email)}`, {
+          cache: 'no-store',
+          credentials: 'include',
+        })
           .then(res => res.json())
           .then(data => {
             if (data.success && data.user) {
               const serverPoints = Math.max(0, Number(data.user.points) || 0);
-              const localPoints = Math.max(0, Number(parsed.points) || 0);
-              const isCloudConnected = Boolean(data.cloudDbConnected);
+              const localPoints = Math.max(0, initialPoints);
+              const isAuthoritative = Boolean(data.cloudDbConnected || data.hasSignedLedger);
 
-              // With Supabase Cloud DB connected, server balance is 100% authoritative across devices.
-              // Without Cloud DB on stateless serverless (Vercel /tmp fallback), don't let a cold lambda
-              // returning stale bundled JSON (e.g. 70 P) wipe out newly earned points.
-              const effectivePoints = isCloudConnected
+              const effectivePoints = isAuthoritative
                 ? serverPoints
                 : Math.max(serverPoints, localPoints);
 
@@ -66,8 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
               setUser(syncedUser);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedUser));
-              localStorage.setItem('dhamma_reward_points', effectivePoints.toString());
-              window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: effectivePoints } }));
+              syncActiveUserPointsStorage(syncedUser.email, effectivePoints);
             }
           })
           .catch(() => {});
@@ -110,17 +115,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ identifier, password }),
       });
 
       const data = await res.json();
       if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
-        localStorage.setItem('dhamma_reward_points', String(Math.max(0, data.user.points || 0)));
+        const isAuthoritative = Boolean(data.cloudDbConnected || data.hasSignedLedger);
+        const vaultEntry = getClientVaultEntry(data.user.email);
+        const serverPoints = Math.max(0, Number(data.user.points) || 0);
+        const resolvedPoints = isAuthoritative
+          ? serverPoints
+          : Math.max(serverPoints, vaultEntry?.points ?? 0);
+        const hydratedUser = { ...data.user, points: resolvedPoints };
+
+        setUser(hydratedUser);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(hydratedUser));
+        syncActiveUserPointsStorage(hydratedUser.email, resolvedPoints);
 
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, data.user.points || 0) } }));
           window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
@@ -151,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(data),
       });
 
@@ -158,10 +172,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (resData.success && resData.user) {
         setUser(resData.user);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(resData.user));
-        localStorage.setItem('dhamma_reward_points', String(Math.max(0, resData.user.points || 0)));
+        syncActiveUserPointsStorage(resData.user.email, Math.max(0, resData.user.points || 0));
 
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, resData.user.points || 0) } }));
           window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
@@ -192,18 +205,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/auth/google/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ credential }),
       });
 
       const data = await res.json();
 
       if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
-        localStorage.setItem('dhamma_reward_points', String(Math.max(0, data.user.points || 0)));
+        const isAuthoritative = Boolean(data.cloudDbConnected || data.hasSignedLedger);
+        const vaultEntry = getClientVaultEntry(data.user.email);
+        const serverPoints = Math.max(0, Number(data.user.points) || 0);
+        const resolvedPoints = isAuthoritative
+          ? serverPoints
+          : Math.max(serverPoints, vaultEntry?.points ?? 0);
+        const hydratedUser = { ...data.user, points: resolvedPoints };
+
+        setUser(hydratedUser);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(hydratedUser));
+        syncActiveUserPointsStorage(hydratedUser.email, resolvedPoints);
 
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('thanavuddho_points_synced', { detail: { points: Math.max(0, data.user.points || 0) } }));
           window.dispatchEvent(new Event('dhamma_points_updated'));
         }
 
