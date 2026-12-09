@@ -181,7 +181,7 @@ export default function DailyActivityWidget({ onClose, isModal = false }: DailyA
             <div className="text-xl sm:text-2xl font-black text-blue-950">
               {articlesReadToday} <span className="text-xs font-semibold text-blue-700">เรื่อง</span>
             </div>
-            <div className="text-[11px] text-blue-700/80 mt-0.5">+2 P ต่อเรื่อง</div>
+            <div className="text-[11px] text-blue-700/80 mt-0.5">+150 P ต่อเรื่อง</div>
           </div>
         </div>
 

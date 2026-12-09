@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import DhammaMomentsCard from '@/components/reader/DhammaMomentsCard';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { BookOpen } from 'lucide-react';
+import DhammaMomentsCard, { DhammaMomentRewardOutcome } from '@/components/reader/DhammaMomentsCard';
+import { getBookQuests } from '@/data/bookEasterEggQuests';
+import { useLearningPoints } from '@/lib/useLearningPoints';
 import {
   PublicDhammaMoment,
   advanceDhammaTimer,
@@ -21,24 +24,35 @@ interface DhammaMomentsControllerProps {
   currentPage?: number;
 }
 
+const MILESTONE_PAGES = [3, 10, 18, 28, 40, 55, 70];
+
 /**
- * Independent Dhamma Moments controller for the Book Reader.
- * - Completely decoupled from Book Quest, Easter Egg, and Points systems.
- * - Measures real active reading time (pauses on tab switch, window blur, user idle, or unmount).
- * - Never awards points and never modifies Book Quest or Reading Progress.
+ * Dhamma Moments controller for books WITHOUT native Book Quests.
+ * - Automatically skips books that already have dedicated Book Quests
+ *   (e.g. มงคลชีวิต 38 ประการ, ทำใจให้พร้อมบวก, อยู่สุขในยุคดิจิทัล, ผู้สูญเสียที่ไม่เสียศูนย์).
+ * - Randomly pulls real Dhamma reflections from the 50+ central Dhamma articles (non-repeating).
+ * - Shows an Ocean Blue card with a 10-second reading timer that unlocks the Close (X) button
+ *   and awards +150 Learning Points (once per unique article per logged-in member).
  */
 export default function DhammaMomentsController({
   bookId,
   isBlockedByDialog = false,
   currentPage,
 }: DhammaMomentsControllerProps) {
+  // Strictly skip books that already have native Book Quests
+  const hasNativeBookQuests = useMemo(() => getBookQuests(bookId).length > 0, [bookId]);
+
+  const { recordEarn } = useLearningPoints();
   const [enabled, setEnabled] = useState<boolean>(false);
   const [intervalMinutes, setIntervalMinutes] = useState<number>(10);
   const [idleTimeoutSeconds, setIdleTimeoutSeconds] = useState<number>(90);
   const [pool, setPool] = useState<PublicDhammaMoment[]>([]);
   const [activeMoment, setActiveMoment] = useState<PublicDhammaMoment | null>(null);
 
-  // Refs to prevent stale closures and prevent duplicate timers when props update
+  // Track which milestone pages have already triggered in this book session
+  const triggeredPagesRef = useRef<Set<number>>(new Set());
+
+  // Refs to prevent stale closures and duplicate timers
   const isBlockedRef = useRef<boolean>(isBlockedByDialog);
   const activeMomentRef = useRef<PublicDhammaMoment | null>(null);
   const poolRef = useRef<PublicDhammaMoment[]>([]);
@@ -49,6 +63,11 @@ export default function DhammaMomentsController({
     nextTriggerSeconds: 600,
     lastShownAtMs: 0,
   });
+
+  useEffect(() => {
+    triggeredPagesRef.current = new Set();
+    setActiveMoment(null);
+  }, [bookId]);
 
   useEffect(() => {
     isBlockedRef.current = isBlockedByDialog;
@@ -62,13 +81,25 @@ export default function DhammaMomentsController({
     poolRef.current = pool;
   }, [pool]);
 
-  // Count page turns as genuine reader activity (especially helpful when reading PDF/iframe)
+  // Count page turns as genuine reader activity
   useEffect(() => {
     lastActivityMsRef.current = Date.now();
   }, [currentPage, bookId]);
 
-  // 1. Fetch global Dhamma Moments configuration & enabled pool from central repository
+  // Helper to pick and show the next non-repeating random Dhamma Moment
+  const triggerNextMoment = useCallback(() => {
+    if (poolRef.current.length === 0 || activeMomentRef.current) return;
+    const currentHistory = loadDhammaHistory();
+    const { moment, nextHistory } = selectNextDhammaMoment(poolRef.current, currentHistory);
+    if (moment) {
+      saveDhammaHistory(nextHistory);
+      setActiveMoment(moment);
+    }
+  }, []);
+
+  // 1. Fetch global Dhamma Moments configuration & enabled pool from central 50+ Dhamma repository
   useEffect(() => {
+    if (hasNativeBookQuests) return;
     let mounted = true;
     fetch('/api/dhamma-moments', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
@@ -83,22 +114,21 @@ export default function DhammaMomentsController({
         setIdleTimeoutSeconds(idleSec);
         setPool(items);
 
-        // Initialize persisted real-reading timer state (prevents refresh double-popup)
         timerStateRef.current = loadDhammaTimerState(intervalMin * 60);
         saveDhammaTimerState(timerStateRef.current);
       })
       .catch(() => {
-        // Silently stay inactive if config cannot be fetched; never disrupt reading
+        // Silently stay inactive if config cannot be fetched
       });
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [hasNativeBookQuests]);
 
   // 2. Track real reader presence (tab visibility, window focus, pointer/keyboard/touch/scroll)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (hasNativeBookQuests || typeof window === 'undefined') return;
 
     isFocusedRef.current = document.hasFocus();
     lastActivityMsRef.current = Date.now();
@@ -113,8 +143,6 @@ export default function DhammaMomentsController({
     };
 
     const handleBlur = () => {
-      // Note: Clicking inside an embedded Google Drive/PubHTML5 iframe can blur parent window
-      // while the tab remains visible. Only mark blurred if activeElement is NOT an iframe.
       const activeEl = document.activeElement;
       if (activeEl && activeEl.tagName === 'IFRAME') {
         isFocusedRef.current = true;
@@ -150,20 +178,35 @@ export default function DhammaMomentsController({
       window.removeEventListener('blur', handleBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [hasNativeBookQuests]);
 
-  // 3. Detect if any important DOM dialog/modal is currently open (e.g. Quest modal inside BookQuestManager)
+  // 3. Detect if any important DOM dialog/modal is currently open
   const detectBlockingDomDialog = useCallback((): boolean => {
     if (typeof document === 'undefined') return false;
     if (isBlockedRef.current) return true;
-    // Check ARIA dialogs or explicit modal overlays (z-50 fixed inset-0)
     const openDialog = document.querySelector('[role="dialog"], [aria-modal="true"], [data-quest-modal-open="true"]');
     return Boolean(openDialog);
   }, []);
 
-  // 4. Single clean 1-second real-reading ticker (automatically stops on unmount / leaving reader)
+  // 4. Trigger automatically on reading milestone pages (e.g. page 3, 10, 18...) in non-Quest books
   useEffect(() => {
-    if (!enabled || pool.length === 0) return;
+    if (hasNativeBookQuests || !enabled || pool.length === 0) return;
+    if (typeof currentPage !== 'number' || !MILESTONE_PAGES.includes(currentPage)) return;
+    if (triggeredPagesRef.current.has(currentPage)) return;
+    if (activeMomentRef.current || detectBlockingDomDialog()) return;
+
+    const timeout = setTimeout(() => {
+      if (activeMomentRef.current || detectBlockingDomDialog()) return;
+      triggeredPagesRef.current.add(currentPage);
+      triggerNextMoment();
+    }, 2500);
+
+    return () => clearTimeout(timeout);
+  }, [hasNativeBookQuests, enabled, pool.length, currentPage, detectBlockingDomDialog, triggerNextMoment]);
+
+  // 5. Real-reading time ticker (also triggers automatically every intervalMinutes on books without page turn events)
+  useEffect(() => {
+    if (hasNativeBookQuests || !enabled || pool.length === 0) return;
 
     const intervalSeconds = intervalMinutes * 60;
 
@@ -175,7 +218,6 @@ export default function DhammaMomentsController({
         document.activeElement !== null &&
         document.activeElement.tagName === 'IFRAME';
 
-      // When reading an iframe book (Google Drive/PubHTML5), keep activity alive while tab is visible & focused
       if (isIframeFocused && isTabVisible) {
         lastActivityMsRef.current = nowMs;
       }
@@ -201,18 +243,12 @@ export default function DhammaMomentsController({
 
       timerStateRef.current = nextState;
 
-      // Persist timer state every 5 seconds or immediately on trigger
       if (shouldTriggerMoment || nextState.activeReadingSeconds % 5 === 0) {
         saveDhammaTimerState(nextState);
       }
 
       if (shouldTriggerMoment) {
-        const currentHistory = loadDhammaHistory();
-        const { moment, nextHistory } = selectNextDhammaMoment(poolRef.current, currentHistory);
-        if (moment) {
-          saveDhammaHistory(nextHistory);
-          setActiveMoment(moment);
-        }
+        triggerNextMoment();
       }
     }, 1000);
 
@@ -220,14 +256,67 @@ export default function DhammaMomentsController({
       clearInterval(ticker);
       saveDhammaTimerState(timerStateRef.current);
     };
-  }, [enabled, intervalMinutes, idleTimeoutSeconds, pool.length, detectBlockingDomDialog]);
+  }, [hasNativeBookQuests, enabled, intervalMinutes, idleTimeoutSeconds, pool.length, detectBlockingDomDialog, triggerNextMoment]);
+
+  // Award +150 real Learning Points when the user completes reading the 10-second Dhamma Moment
+  const handleCountdownComplete = useCallback(
+    async (moment: PublicDhammaMoment): Promise<DhammaMomentRewardOutcome | null> => {
+      const res = await recordEarn({
+        type: 'read_article',
+        sourceId: moment.id,
+        chapterTitle: moment.title,
+        customPoints: 150,
+        customTitle: `ข้อคิดธรรมะระหว่างอ่าน: ${moment.title}`,
+        customDetail: 'อ่านข้อคิดธรรมะครบ 10 วินาที (+150 P)',
+      });
+
+      if (!res) {
+        return { status: 'completed', pointsEarned: 0 };
+      }
+      if ((res as any).requiresLogin) {
+        return { status: 'requires_login', pointsEarned: 0, message: res.message };
+      }
+      if (res.alreadyEarned) {
+        return { status: 'already_earned', pointsEarned: 0, message: res.message };
+      }
+      if (res.success && res.pointsEarned > 0) {
+        return { status: 'awarded', pointsEarned: res.pointsEarned, message: res.message };
+      }
+      return { status: 'completed', pointsEarned: 0, message: res.message };
+    },
+    [recordEarn]
+  );
 
   const handleCloseMoment = useCallback(() => {
-    // Closing NEVER resets accumulated reading time; next trigger is already scheduled +intervalSeconds ahead
     setActiveMoment(null);
   }, []);
 
-  if (!enabled) return null;
+  // Do NOT render on books that already have native Book Quests
+  if (hasNativeBookQuests || !enabled) return null;
 
-  return <DhammaMomentsCard moment={activeMoment} onClose={handleCloseMoment} />;
+  return (
+    <>
+      {/* Subtle Ocean Blue Trigger Pill at Top-Right on Non-Quest Books */}
+      {!activeMoment && (
+        <div className="fixed top-14 sm:top-16 right-3 sm:right-5 z-40">
+          <button
+            type="button"
+            onClick={triggerNextMoment}
+            title="สุ่มเปิดข้อคิดธรรมะระหว่างอ่าน (อ่านครบ 10 วิ รับ +150 แต้ม)"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#073B65] to-[#079FE8] hover:brightness-110 text-white text-xs font-bold shadow-lg border border-sky-300/60 transition-all cursor-pointer active:scale-95"
+          >
+            <BookOpen size={13} className="text-sky-100" />
+            <span>ข้อคิดธรรมะ (+150 P)</span>
+          </button>
+        </div>
+      )}
+
+      <DhammaMomentsCard
+        moment={activeMoment}
+        readDurationSeconds={10}
+        onCountdownComplete={handleCountdownComplete}
+        onClose={handleCloseMoment}
+      />
+    </>
+  );
 }

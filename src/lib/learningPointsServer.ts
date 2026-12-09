@@ -441,9 +441,11 @@ export function processEarnPoints(params: EarnEventParams): EarnEventResult {
         message: 'ท่านเคยได้รับคะแนนจากการอ่านข้อคิดธรรมะนี้แล้ว'
       };
     }
-    pointsToAward = 2;
-    transactionTitle = `อ่านจบข้อคิดธรรมะ: ${params.chapterTitle || 'ข้อคิดธรรมะ'}`;
-    transactionDetail = `อ่านเนื้อหาครบถ้วนตามเกณฑ์ (+2 P)`;
+    pointsToAward = typeof params.customPoints === 'number' && params.customPoints > 0
+      ? Math.round(params.customPoints)
+      : 150;
+    transactionTitle = params.customTitle || `อ่านจบข้อคิดธรรมะ: ${params.chapterTitle || 'ข้อคิดธรรมะ'}`;
+    transactionDetail = params.customDetail || `อ่านข้อคิดธรรมะครบถ้วนตามเกณฑ์ (+${pointsToAward} P)`;
 
     if (!daily.articlesRead.includes(articleKey)) {
       daily.articlesRead.push(articleKey);
@@ -586,7 +588,9 @@ export function processEarnPoints(params: EarnEventParams): EarnEventResult {
     };
   }
 
-  const isDailyLearningActivity = ['read_chapter', 'read_article', 'watch_video', 'listen_podcast'].includes(params.type);
+  // Daily casual learning cap (100 P/day) applies to chapter reading, video watching, and podcast listening.
+  // Unique Dhamma article / Dhamma Moments completions (+150 P, idempotent 1x per article ID) are awarded in full.
+  const isDailyLearningActivity = ['read_chapter', 'watch_video', 'listen_podcast'].includes(params.type);
 
   // Daily learning cap enforcement (Max 100 P / day for casual learning activities without answering questions)
   if (pointsToAward > 0 && isDailyLearningActivity) {
