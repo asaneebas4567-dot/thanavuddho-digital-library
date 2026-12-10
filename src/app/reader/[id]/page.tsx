@@ -483,8 +483,20 @@ function BookReaderContent({ bookId }: { bookId: string }) {
     );
   }
 
-  // All books are served directly from Google Drive / PubHTML5 Cloud Viewer (zero local PDF bandwidth)
-  return <PubHtml5Reader book={book} hasLocalPdf={false} />;
+  // Launch our 3D Flipbook Reader (PremiumBookReader) for Google Drive PDF books;
+  // PubHTML5 web books or books without a direct PDF proxy URL open in PubHtml5Reader cleanly.
+  const externalCandidate = [
+    (book as any).drive_file_id ? `https://drive.google.com/file/d/${(book as any).drive_file_id}/preview` : '',
+    book.reader_url || '',
+    book.source_url || '',
+    book.pdf_url || '',
+  ].find((u) => u.startsWith('http://') || u.startsWith('https://')) || '';
+
+  if (modeParam === 'embed' || externalCandidate.includes('pubhtml5.com') || !externalCandidate) {
+    return <PubHtml5Reader book={book} hasLocalPdf={false} />;
+  }
+
+  return <PremiumBookReader book={book} initialPage={initialPage} />;
 }
 
 export default function BookReaderPage({ params }: { params: Promise<{ id: string }> }) {
