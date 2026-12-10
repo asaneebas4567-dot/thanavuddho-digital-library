@@ -483,25 +483,8 @@ function BookReaderContent({ bookId }: { bookId: string }) {
     );
   }
 
-  // Check if book has a verified local PDF
-  const hasLocalPdf = Boolean(book.pdf_url?.startsWith('/books/pdf/'));
-
-  // Check if book is an external flipbook/web reader (PubHTML5 / Google Drive preview)
-  const isExternalEmbed = Boolean(
-    book.reader_type === 'external' ||
-    book.has_flipbook === false ||
-    (book.reader_url && (book.reader_url.includes('pubhtml5.com') || book.reader_url.includes('drive.google.com'))) ||
-    (book.pdf_url && (book.pdf_url.includes('pubhtml5.com') || book.pdf_url.includes('drive.google.com'))) ||
-    (!hasLocalPdf && (book.reader_url || (book as any).drive_file_id))
-  );
-
-  // 1. Explicit embed query param requested, OR book only exists as external web embed
-  if (modeParam === 'embed' || (!hasLocalPdf && isExternalEmbed && modeParam !== 'flip')) {
-    return <PubHtml5Reader book={book} hasLocalPdf={hasLocalPdf} />;
-  }
-
-  // 2. Launch 3D Flipbook Reader for books with verified local PDF
-  return <PremiumBookReader book={book} initialPage={initialPage} />;
+  // All books are served directly from Google Drive / PubHTML5 Cloud Viewer (zero local PDF bandwidth)
+  return <PubHtml5Reader book={book} hasLocalPdf={false} />;
 }
 
 export default function BookReaderPage({ params }: { params: Promise<{ id: string }> }) {

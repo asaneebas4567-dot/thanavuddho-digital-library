@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, Maximize, Minimize, ExternalLink, BookOpen, Sparkles, Clock, BookMarked, Coins, RotateCcw } from 'lucide-react';
@@ -9,6 +9,8 @@ import { useLoan } from '@/context/LoanContext';
 import LazadaRewardPopup, { RewardCelebrationData } from '@/components/rewards/LazadaRewardPopup';
 import DailyReadingSummaryModal from '@/components/reader/DailyReadingSummaryModal';
 import DhammaMomentsController from '@/components/reader/DhammaMomentsController';
+import BookQuestManager from '@/components/gamification/BookQuestManager';
+import { getBookQuests } from '@/data/bookEasterEggQuests';
 
 interface PubHtml5ReaderProps {
   book: {
@@ -34,9 +36,21 @@ export default function PubHtml5Reader({ book, hasLocalPdf }: PubHtml5ReaderProp
   const [showCelebration, setShowCelebration] = useState(false);
   const [celebrationData, setCelebrationData] = useState<RewardCelebrationData>({ points: 15 });
   const hasRewardedRef = useRef<boolean>(false);
+  const hasTriggeredAutoQuestRef = useRef<boolean>(false);
+  const bookQuests = useMemo(() => getBookQuests(book.id), [book.id]);
+  const [activeQuestPage, setActiveQuestPage] = useState<number>(1);
   const { recordEarn } = useLearningPoints();
   const { returnMediaByBookId, isMediaBorrowed } = useLoan();
   const isBorrowed = isMediaBorrowed(book.id);
+
+  // Auto-surface the first Book Quest after 10 seconds of reading in Cloud Viewer (for Quest books)
+  useEffect(() => {
+    if (bookQuests.length === 0 || hasTriggeredAutoQuestRef.current) return;
+    if (sessionSeconds >= 10) {
+      hasTriggeredAutoQuestRef.current = true;
+      setActiveQuestPage(bookQuests[0].triggerPage || 1);
+    }
+  }, [sessionSeconds, bookQuests]);
 
   const handleReturnBook = useCallback(() => {
     if (confirm('คุณต้องการคืนหนังสือเล่มนี้เพื่อเพิ่มโควตายืมใช่หรือไม่?')) {
@@ -78,9 +92,20 @@ export default function PubHtml5Reader({ book, hasLocalPdf }: PubHtml5ReaderProp
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  let rawUrl = (book as any).drive_file_id 
-    ? `https://drive.google.com/file/d/${(book as any).drive_file_id}/preview`
-    : (book.reader_url || book.source_url || book.pdf_url || '');
+  const rawCandidateUrls = [
+    (book as any).drive_file_id
+      ? `https://drive.google.com/file/d/${(book as any).drive_file_id}/preview`
+      : '',
+    book.reader_url || '',
+    book.source_url || '',
+    book.pdf_url || '',
+  ].filter(Boolean);
+
+  // Prefer external cloud URLs (Google Drive / PubHTML5) and skip removed local /books/pdf/ paths
+  let rawUrl =
+    rawCandidateUrls.find((u) => u.startsWith('http://') || u.startsWith('https://')) ||
+    rawCandidateUrls.find((u) => !u.startsWith('/books/pdf/') && !u.startsWith('/pdfs/')) ||
+    '';
 
   let secureUrl = rawUrl.startsWith('http://') ? rawUrl.replace('http://', 'https://') : rawUrl;
 
@@ -276,9 +301,18 @@ export default function PubHtml5Reader({ book, hasLocalPdf }: PubHtml5ReaderProp
             </div>
           </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-white/70 p-6 text-center">
-            <Sparkles size={32} className="text-amber-400 mb-2" />
-            <p className="font-bold text-sm">ไม่พบลำดับลิงก์ของหนังสือชุดนี้</p>
+          <div className="w-full h-full flex flex-col items-center justify-center text-white/85 p-6 text-center max-w-md mx-auto space-y-3">
+            <BookOpen size={36} className="text-[#079FE8]" />
+            <p className="font-bold text-base">หนังสือเล่มนี้อยู่ระหว่างเชื่อมต่อไฟล์บน Google Drive</p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              เพื่อลดการใช้พื้นที่เซิร์ฟเวอร์ ระบบได้ย้ายหนังสือทั้งหมดไปอ่านผ่าน Google Drive โดยตรง ท่านสามารถเลือกอ่านเล่มอื่นในคลังได้ทันที
+            </p>
+            <Link
+              href="/books"
+              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#079FE8] hover:bg-sky-500 text-white text-xs font-bold transition-colors"
+            >
+              <span>กลับไปเลือกหนังสือเล่มอื่น</span>
+            </Link>
           </div>
         )}
       </main>
@@ -300,7 +334,16 @@ export default function PubHtml5Reader({ book, hasLocalPdf }: PubHtml5ReaderProp
         onContinueReading={() => setShowExitSummaryModal(false)}
       />
 
-      {/* DHAMMA MOMENTS (Independent Central Reflection System) */}
+      {/* BOOK QUEST SYSTEM (Active on books with dedicated Book Quests even in Google Drive Viewer) */}
+      {bookQuests.length > 0 && (
+        <BookQuestManager
+          bookId={book.id}
+          currentPage={activeQuestPage}
+          onJumpToPage={(page) => setActiveQuestPage(page)}
+        />
+      )}
+
+      {/* DHAMMA MOMENTS (Independent Central Reflection System — automatically skips Quest books) */}
       <DhammaMomentsController
         bookId={book.id}
         isBlockedByDialog={showCelebration || showExitSummaryModal}
